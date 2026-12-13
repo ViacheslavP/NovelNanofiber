@@ -16,6 +16,21 @@ const REF_EZ = 0.0431347854302855
 const REF_GAMMA_WG = 1.0449775386883493
 const REF_SIGMA_12 = 0.02375222023055881im
 
+# V over the Raman basis for the same 3-atom chain, written out by the 2020 code
+function load_raman_reference()
+    path = joinpath(@__DIR__, "reference", "raman_supermatrix_n3.txt")
+    lines = [l for l in readlines(path) if !startswith(l, "#") && !isempty(l)]
+    dim, nnzref = parse.(Int, split(lines[1]))
+    V = zeros(ComplexF64, dim, dim)
+    for line in lines[2:end]
+        i, j, re, im = split(line)
+        V[parse(Int, i), parse(Int, j)] = complex(parse(Float64, re), parse(Float64, im))
+    end
+    V, nnzref
+end
+
+const REF_RAMAN_MATRIX, REF_RAMAN_NNZ = load_raman_reference()
+
 @testset "NovelNanofiber" begin
     include("test_chains.jl")
     include("test_mode.jl")

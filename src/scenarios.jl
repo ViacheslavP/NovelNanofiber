@@ -44,15 +44,15 @@ function scenarios(; n::Integer = 100, d::Real = 0.5, seed::Integer = 1)
 end
 
 """
-    run_scenario(p, mode, scenario; t, nof, f_max, extended=false, ω0=1, progress=true)
+    run_scenario(p, mode, scenario; t, nof, f_max, basis=:elastic, ω0=1, progress=true)
 
 Sweep the spectrum and map it to time, returning the trace from
 [`temporal_trace`](@ref).
 """
 function run_scenario(p::GreenParams, m::Mode, sc::Scenario;
     t::AbstractVector, nof::Integer, f_max::Real,
-    extended::Bool = false, ω0::Real = 1.0, progress::Bool = true)
+    basis::Symbol = :elastic, ω0::Real = 1.0, progress::Bool = true)
     freqs = range(-f_max, f_max; length = nof)
-    ψ = spectrum(p, m, sc.chain, freqs; extended = extended, ω0 = ω0, progress = progress)
+    ψ = spectrum(p, m, sc.chain, freqs; basis = basis, ω0 = ω0, progress = progress)
     temporal_trace(sc.chain, ψ, freqs, t)
 end

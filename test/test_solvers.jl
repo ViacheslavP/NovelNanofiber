@@ -31,12 +31,23 @@
     ψ2 = spectrum(p, m, excited_chain(2, 0.5), freqs; progress = false)
     @test maximum(abs2.(ψ2[1, :]) .+ abs2.(ψ2[2, :])) != maximum(spec)
 
-    # extended basis builds, solves and stays finite
+    # the Raman basis builds, solves and stays finite
     ψe = spectrum(p, m, excited_chain(3, 0.5), range(-3, 3; length = 201);
-        extended = true, progress = false)
+        basis = :raman, progress = false)
     @test size(ψe) == (15, 201)
     @test all(isfinite, ψe)
     @test sum(abs2, ψe[:, 151]) > 0
 
-    @test_throws ArgumentError spectrum(p, m, ch, freqs; extended = true)
+    # dimensions: n for :elastic, n + 2n(n-1) for :raman
+    for n in 2:6
+        chn = excited_chain(n, 0.5)
+        @test basisdim(chn, :elastic) == n
+        @test basisdim(chn, :raman) == n + 2n * (n - 1)
+        @test size(supermatrix(p, m, chn, 0.0; basis = :raman), 1) == n + 2n * (n - 1)
+    end
+    @test basisdim(excited_chain(2, 0.5), :raman) == 6
+    @test_throws ArgumentError basisdim(excited_chain(1, 0.5), :raman)
+    @test_throws ArgumentError basisdim(excited_chain(3, 0.5), :tripod)
+
+    @test_throws ArgumentError spectrum(p, m, ch, freqs; basis = :raman)
 end

@@ -22,12 +22,17 @@
     # frequency enters through the guided-mode phase, so V(ω) moves
     @test supermatrix(p, m, ch, 0.0) != supermatrix(p, m, ch, 5.0)
 
-    Ve = supermatrix(p, m, ch, 0.0; extended = true)
-    @test size(Ve) == (15, 15)
-    @test all(iszero, diag(Ve))
-    @test Ve[1:3, 1:3] ≈ V
-    @test nnz(Ve) > nnz(sparse(V))
-    @test_throws ArgumentError supermatrix(p, m, excited_chain(1, 0.5), 0.0; extended = true)
+    # the Raman basis: elastic states plus two Raman states per atom pair
+    Vr = supermatrix(p, m, ch, 0.0; basis = :raman)
+    @test size(Vr) == (15, 15)
+    @test all(iszero, diag(Vr))
+    @test Vr[1:3, 1:3] ≈ V
+    @test nnz(Vr) > nnz(sparse(V))
+    @test nnz(Vr) == REF_RAMAN_NNZ
+    # the whole matrix, against the 2020 code entry by entry
+    @test maximum(abs, Vr - REF_RAMAN_MATRIX) < 1e-11
+    @test_throws ArgumentError supermatrix(p, m, excited_chain(1, 0.5), 0.0; basis = :raman)
+    @test_throws ArgumentError supermatrix(p, m, ch, 0.0; basis = :tripod)
 
     # the radiation-modes switch is real, not decorative
     σ_radiation = sigma_blocks(default_params(radiation = true), m, ch, 0.0)

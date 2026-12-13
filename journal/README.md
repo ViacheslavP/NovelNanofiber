@@ -27,11 +27,19 @@ journal/2026-12-13_225558_n100/
 | `left_pulse`      | `|⟨L|ψ(t)⟩|²`, `L = exp(-2πi z)` — backward-propagating pulse  |
 | `right_pulse`     | `|⟨R|ψ(t)⟩|²`, `R = exp(2πi z)` — forward-propagating pulse    |
 
+`L` and `R` are not unit vectors (`|L| = √n`), so the two pulse columns scale
+with the chain length: compare them between runs of the same size, not with 1.
+
 ## Scenarios
 
 `dicke`, `collective` (mirror | excited | mirror), `single_defect`,
 `two_defects`, `absorb_one_side`, `absorb_env` — the six configurations of the
 2020 run, with 100-atom blocks and half- or quarter-wavelength gaps.
+
+Runs are named `<timestamp>_n<block>_<basis>`. `…_n100_elastic` is the Rayleigh
+channel only (`dim = n`); `…_n5_raman` includes the two Raman states per atom
+pair (`dim = n + 2n(n-1)`), which is why its blocks are small — at `n = 100` the
+matrix is 19900×19900 per frequency.
 
 ## Reading the traces
 

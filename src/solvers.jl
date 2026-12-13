@@ -11,18 +11,29 @@ scalar on the diagonal. The pole of one atom therefore sits at
 """
 
 """
-    resolvent(p, mode, chain, ω; extended=false, ω0=1.0)
+    resolvent(p, mode, chain, ω; basis=:elastic, ω0=1.0)
 
 The `dim × dim` resolvent matrix at frequency `ω`.
 """
 function resolvent(p::GreenParams, m::Mode, ch::Chain, ω::Real;
-    extended::Bool = false, ω0::Real = 1.0)
-    V = supermatrix(p, m, ch, ω; extended = extended)
+    basis::Symbol = :elastic, ω0::Real = 1.0)
+    V = supermatrix(p, m, ch, ω; basis = basis)
     shift = ω0 - ω - im * gamma_wg(m, p.R; γ = p.γ, paraxial = p.paraxial) / 2
     V + shift * I
 end
 
-basis_dim(ch::Chain, extended::Bool) = extended ? length(ch) + 2 * length(ch) * (length(ch) - 1) : length(ch)
+"""
+    basisdim(chain, basis)
+
+`n` for `:elastic`, `n + 2n(n-1)` for `:raman`.
+"""
+function basisdim(ch::Chain, basis::Symbol)
+    n = length(ch)
+    basis === :elastic && return n
+    basis === :raman && return n < 2 ? throw(ArgumentError("the Raman basis needs at least two atoms")) :
+           n + 2 * n * (n - 1)
+    throw(ArgumentError("unknown basis $basis, expected :elastic or :raman"))
+end
 
 function initial_state(ch::Chain, dim::Int)
     dim >= length(ch) || throw(ArgumentError("basis is smaller than the chain"))
@@ -30,17 +41,15 @@ function initial_state(ch::Chain, dim::Int)
 end
 
 """
-    spectrum(p, mode, chain, freqs; extended=false, ω0=1.0, progress=true)
+    spectrum(p, mode, chain, freqs; basis=:elastic, ω0=1.0, progress=true)
 
 Solve the Dyson equation on the frequency grid `freqs` and return the
 `(dim, length(freqs))` array of `ψ(ω)`. The chain's frequency-independent
 kernel is built once and reused for every frequency.
 """
 function spectrum(p::GreenParams, m::Mode, ch::Chain, freqs::AbstractVector;
-    extended::Bool = false, ω0::Real = 1.0, progress::Bool = true)
-    extended && length(ch) < 2 &&
-        throw(ArgumentError("the extended basis needs at least two atoms"))
-    dim = basis_dim(ch, extended)
+    basis::Symbol = :elastic, ω0::Real = 1.0, progress::Bool = true)
+    dim = basisdim(ch, basis)
     ψ0 = initial_state(ch, dim)
     γ = gamma_wg(m, p.R; γ = p.γ, paraxial = p.paraxial)
     k = kernel(p, m, ch)
@@ -48,7 +57,7 @@ function spectrum(p::GreenParams, m::Mode, ch::Chain, freqs::AbstractVector;
     nf = length(freqs)
     for (idx, ω) in enumerate(freqs)
         σ = _sigma(k, p, m, Float64(ω))
-        V = extended ? _extended_matrix(σ, length(ch)) : _elastic_matrix(σ, length(ch))
+        V = basis === :elastic ? _elastic_matrix(σ, length(ch)) : _raman_matrix(σ, length(ch))
         R = V + (ω0 - ω - im * γ / 2) * I
         out[:, idx] = R \ ψ0
         progress && nf > 1 && idx % max(1, nf ÷ 20) == 0 && _tick(idx, nf)

@@ -26,6 +26,20 @@ For a chain of atoms with excitation amplitudes `ψ₀` the response at frequenc
 * `γ_wg = 1 + 8π d₀₀² ((1/v_g - 1)(|E|² + |dE|² + |Ez|²) + |Ez|²)` at the
   chain radius, with the field of the mode normalised so `∫ ε(r)|E|² dS = 1`.
 
+Two bases are available:
+
+| `basis`    | states per atom | `dim`          | channels                       |
+|------------|-----------------|----------------|--------------------------------|
+| `:elastic` | one, `|e_i⟩`    | `n`            | Rayleigh (ππ)                  |
+| `:raman`   | `1 + 2(n-1)`    | `n + 2n(n-1)`  | Rayleigh + two Raman (πσ±)     |
+
+`:elastic` is the model the superradiant mode develops through — the paper notes
+that the Raman channel carries a negligible probability — and it is what the
+`journal/…_n100_elastic` run uses. `:raman` adds the two Raman states of every
+atom pair, so scattering out of the Rayleigh channel is included; on 3- and
+5-atom chains it moves the population trace by `≈1e-4` and the decay rate in the
+fourth digit, i.e. it is a correction, not the leading physics.
+
 Time domain:
 
 ```
@@ -46,7 +60,7 @@ params = default_params()             # γ = 1, atoms at 1.5a, radiation modes o
 
 for sc in scenarios(; n = 100)        # the six configurations of the 2020 run
     tr = run_scenario(params, mode, sc; t = range(-1, 8; length = 2000),
-                      nof = 4000, f_max = 400)
+                      nof = 4000, f_max = 400, basis = :elastic)
 end
 ```
 
@@ -55,7 +69,7 @@ end
 `journal/` holds the calculations, one directory per run:
 
 ```
-journal/2026-12-13_225558_n100/
+journal/2026-12-13_225558_n100_elastic/
     meta.toml          parameters, seed, Julia version
     dicke.csv          t, population, initial_overlap, inplace, left_pulse, right_pulse
     collective.csv
@@ -63,13 +77,16 @@ journal/2026-12-13_225558_n100/
     two_defects.csv
     absorb_one_side.csv
     absorb_env.csv
+
+journal/2026-12-13_233406_n5_raman/      same six, smaller blocks, Raman included
 ```
 
 Regenerate with
 
 ```
-julia --project=. scripts/run_journal.jl            # n = 100, 4000 frequencies, ±400
-julia --project=. scripts/run_journal.jl --n 20     # quicker
+julia --project=. scripts/run_journal.jl                       # n = 100, elastic, 4000 frequencies, ±400
+julia --project=. scripts/run_journal.jl --basis raman --n 5    # n + 2n(n-1) states
+julia --project=. scripts/run_journal.jl --n 20                 # quicker
 ```
 
 A run is reproducible from its `meta.toml`: the seed fixes the randomly placed
@@ -109,6 +126,11 @@ equations had drifted apart.
   equation, so there is no silent switch to hard-coded constants when sympy is
   missing.
 * **The random absorbers are seeded**, so a run is reproducible.
+* **Both bases are selectable.** The 2020 code always built the `n + 2n(n-1)`
+  matrix and never read its `SINGLE_RAMAN` flag, so the single-Raman mode it
+  named could not be reached; now `basis = :elastic` (`n`) and
+  `basis = :raman` (`n + 2n(n-1)`) are explicit, and the Raman matrix is checked
+  entry by entry against the 2020 output (`test/reference/`).
 * **Dead code removed**: the unused `Fourier`/`efficiency`/`gmode`/`wrap_bypass`
   paths, the `solver='1'/'2'` branches that fell through to `NameError`, and the
   `zpos[0] - zpos[-1] > 1e4` branch that could never be true.

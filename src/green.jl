@@ -133,20 +133,25 @@ function _sigma(k::Kernel, p::GreenParams, m::Mode, ω::Float64)
 end
 
 """
-    supermatrix(p, mode, chain, ω; extended=false)
+    supermatrix(p, mode, chain, ω; basis=:elastic)
 
-Coupling matrix `V` of the Dyson equation, zero on the diagonal, over the basis
+Coupling matrix `V` of the Dyson equation, zero on the diagonal, over one of two
+bases:
 
-* `extended = false`: one state per atom, `|e_i⟩`, `dim = n`;
-* `extended = true`: `|e_i⟩` plus the Raman states `|r_{i,k}⟩`, `dim = n + 2n(n-1)`.
-
-Elastic states are coupled through the ππ block, the Raman channels through
-πσ⁺ and πσ⁻.
+* `:elastic` — one state per atom, `|e_i⟩`, `dim = n`. This is the Rayleigh
+  (ππ) channel only, which is what the superradiant mode of the paper develops
+  through.
+* `:raman` — `|e_i⟩` plus the two Raman states `|r_{i,k}⟩` of every atom pair,
+  `dim = n + 2n(n-1) = O(n²)`. Elastic states couple through the ππ block, the
+  Raman channels through πσ⁺ and πσ⁻, so the scattering out of the Rayleigh
+  channel is included.
 """
-function supermatrix(p::GreenParams, m::Mode, ch::Chain, ω::Real; extended::Bool = false)
+function supermatrix(p::GreenParams, m::Mode, ch::Chain, ω::Real; basis::Symbol = :elastic)
     k = kernel(p, m, ch)
     σ = _sigma(k, p, m, Float64(ω))
-    extended ? _extended_matrix(σ, length(ch)) : _elastic_matrix(σ, length(ch))
+    basis === :elastic && return _elastic_matrix(σ, length(ch))
+    basis === :raman && return _raman_matrix(σ, length(ch))
+    throw(ArgumentError("unknown basis $basis, expected :elastic or :raman"))
 end
 
 function _elastic_matrix(σ, na)
@@ -157,7 +162,7 @@ function _elastic_matrix(σ, na)
     V
 end
 
-function _extended_matrix(σ, na)
+function _raman_matrix(σ, na)
     na >= 2 || throw(ArgumentError("the extended basis needs at least two atoms"))
     dim = na + 2 * na * (na - 1)
     rows = Int[]
