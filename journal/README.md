@@ -4,16 +4,11 @@ Every calculation lives here: one directory per run, named by the UTC timestamp
 and the block size.
 
 ```
-<julia> --project=. scripts/run_journal.jl
-```
-
-produces
-
-```
-journal/2026-12-13_225558_n100/
-    meta.toml          what produced the run: date, Julia version, seed, grids,
-                       mode constants, γ_wg
-    <scenario>.csv     one file per configuration
+journal/<timestamp>_n<block>_<basis>_<method>/
+    meta.toml          what produced the run: date, Julia version, seed, basis,
+                       method, grids, mode constants, γ_wg
+    <scenario>.csv     one file per configuration, not committed (200 KB each,
+                       rebuilt in seconds from meta.toml)
 ```
 
 ## Columns
@@ -36,17 +31,18 @@ with the chain length: compare them between runs of the same size, not with 1.
 `two_defects`, `absorb_one_side`, `absorb_env` — the six configurations of the
 2020 run, with 100-atom blocks and half- or quarter-wavelength gaps.
 
-Runs are named `<timestamp>_n<block>_<basis>`. `…_n100_elastic` is the Rayleigh
-channel only (`dim = n`); `…_n5_raman` includes the two Raman states per atom
-pair (`dim = n + 2n(n-1)`), which is why its blocks are small — at `n = 100` the
-matrix is 19900×19900 per frequency.
+Runs are named `<timestamp>_n<block>_<basis>_<method>`. `…_elastic_propagator` is
+the Rayleigh channel only (`dim = n`) with the residue transform; `…_raman_propagator`
+includes the two Raman states per atom pair (`dim = n + 2n(n-1)`), which is why
+its blocks are small — at `n = 100` that matrix is 19900×19900.
 
 ## Reading the traces
 
-Populations for `t ≲ 0.05` are an artefact of the finite frequency window: the
-step at `t = 0` is only half captured and rings. Everything after `t = 0.1` is
-physical. The excitation is absent for `t < 0` (values around `1e-7` are the
-window tail, not signal).
+With `--method propagator` (the default) `population` starts at 1 and decays: the
+transform is done by residues, so there is no artefact at `t = 0`. With
+`--method spectrum` the frequency grid is swept instead, and the trace carries
+the truncation artefact documented in the top-level README: `P(0) = 0.25` and a
+Gibbs spike just after it. The excitation is absent for `t < 0` in both.
 
 Old runs are kept as they are. A rerun with a different parameter set gets a new
 directory; `meta.toml` says which is which, so nothing here has to be

@@ -1,8 +1,22 @@
 # NovelNanofiber
 
+**Partially restored code for** [*Single collective excitation of an atomic array
+trapped along a waveguide: a study of cooperative emission for different atomic
+chain configurations*](https://arxiv.org/abs/2101.05398) — V. A. Pivovarov,
+L. V. Gerasimov, J. Berroir, T. Ray, J. Laurat, A. Urvoy, D. V. Kupriyanov,
+[Phys. Rev. A 103, 043716 (2021)](https://doi.org/10.1103/PhysRevA.103.043716).
+
+The 2020 sources in this repository had drifted from the version that produced
+the figures: the single-atom decay had lost the Purcell factor, the basis flag
+was dead, and the state normalisation was off. This Julia rewrite was
+reconstructed from them **with an AI assistant**, keeping the physics and
+pinning the numbers to the 2020 output — `k`, `v_g`, the field at the chain
+radius, `γ_wg` and the Raman coupling matrix are compared against it in the test
+suite (`test/reference/`, `REF_*` constants). Treat it as a working restoration,
+not as the authors' original code; where the two disagree, the paper decides.
+
 Collective decay of atom chains near a nanofiber: the guided HE₁₁ mode, the
-Dyson-resummed inter-atomic interaction, and the spectrum-to-time map. Julia
-rewrite of the 2020 Python calculation.
+Dyson-resummed inter-atomic interaction, and the spectrum-to-time map.
 
 Units: `ħ = c = 1`, frequencies in units of the atomic frequency `ω₀ = 1`,
 lengths in reduced wavelengths `λ̄`, time in `1/ω₀`. The free-space decay rate is
@@ -59,34 +73,40 @@ params = default_params()             # γ = 1, atoms at 1.5a, radiation modes o
 γ_wg = gamma_wg(mode, params.R)       # 1.0449775…
 
 for sc in scenarios(; n = 100)        # the six configurations of the 2020 run
-    tr = run_scenario(params, mode, sc; t = range(-1, 8; length = 2000),
-                      nof = 4000, f_max = 400, basis = :elastic)
+    tr = propagator_trace(params, mode, sc.chain, range(-1, 8; length = 2000))
 end
 ```
+
+Two ways to reach the time domain:
+
+* `propagator_trace` — `ψ(t) = i e^{-iHt}ψ₀ Θ(t)` with `H = (ω₀ - iγ_wg/2)I + V(ω₀)`.
+  One eigendecomposition, no frequency grid, no artefacts: `P(0) = 1` and
+  nothing rings. This is the Markovian regime.
+* `spectrum` + `temporal_trace` — the frequency sweep of the paper's Eq. (10),
+  which keeps the full `V(ω)` and is what the non-Markovian regime needs. It
+  carries the truncation artefact described below.
 
 ## Journal
 
 `journal/` holds the calculations, one directory per run:
 
 ```
-journal/2026-12-13_225558_n100_elastic/
-    meta.toml          parameters, seed, Julia version
-    dicke.csv          t, population, initial_overlap, inplace, left_pulse, right_pulse
-    collective.csv
-    single_defect.csv
-    two_defects.csv
-    absorb_one_side.csv
-    absorb_env.csv
+journal/2026-12-13_235136_n100_elastic_propagator/
+    meta.toml          parameters, seed, method, Julia version
+    *.csv              the six traces — regenerated, not committed
 
-journal/2026-12-13_233406_n5_raman/      same six, smaller blocks, Raman included
+journal/2026-12-13_235204_n5_raman_propagator/    same six, smaller blocks, Raman included
 ```
+
+`*.csv` is git-ignored: the traces are 200 KB per scenario and rebuild in
+seconds from `meta.toml`.
 
 Regenerate with
 
 ```
-julia --project=. scripts/run_journal.jl                       # n = 100, elastic, 4000 frequencies, ±400
-julia --project=. scripts/run_journal.jl --basis raman --n 5    # n + 2n(n-1) states
-julia --project=. scripts/run_journal.jl --n 20                 # quicker
+julia --project=. scripts/run_journal.jl                          # n = 100, elastic, propagator
+julia --project=. scripts/run_journal.jl --basis raman --n 5       # n + 2n(n-1) states
+julia --project=. scripts/run_journal.jl --method spectrum         # the 2020 frequency sweep
 ```
 
 A run is reproducible from its `meta.toml`: the seed fixes the randomly placed
@@ -135,11 +155,45 @@ equations had drifted apart.
   paths, the `solver='1'/'2'` branches that fell through to `NameError`, and the
   `zpos[0] - zpos[-1] > 1e4` branch that could never be true.
 
-## Known artefacts
+## The `P > 1` artefact at `t = 0`
 
-* The finite frequency window turns the step at `t = 0` into a half jump
-  (`|ψ(0)|² = 1/4`) and rings around it: on a 100-atom chain a single point at
-  `t ≈ 0.01` overshoots to 1.13. By `t = 0.1` the trace is physical.
-* `dω` has to resolve the collective linewidths. `nof = 4000` on `±400` gives
-  `dω = 0.2`, which is right for the 100-atom blocks used here; for wider chains
-  check that the trace stops moving when `nof` is doubled.
+The frequency-grid route shows a population above 1 right after the excitation:
+`P ≈ 1.18` at `t ≈ 0.002` on a 100-atom chain, and `P(0) = 0.25` instead of 1.
+It is not a normalisation error and it does not depend on the resolution —
+measured, `f_max = 400` and `dω = 0.4, 0.1, 0.025` all give `P_max = 1.1776`
+(the last digit moves), and a *single* atom shows it just the same:
+
+| `f_max` | 100   | 400   | 1600  |
+|---------|-------|-------|-------|
+| `P_max` | 1.016 | 1.138 | 1.174 |
+
+The cause is the transform, not the physics. The exact amplitude
+`ψ(t) = i e^{-iHt}ψ₀ Θ(t)` jumps at `t = 0`, and a truncated Fourier integral of
+a function with a jump converges to it with the Gibbs overshoot (≈9% in height,
+width `≈ 1/f_max`), which is why a wider window narrows the spike without
+lowering it and why `dω` does nothing at all. The `0.25` at `t = 0` is the other
+face of the same discontinuity: the integral picks up half the jump.
+
+The fix is to not integrate over a grid at all. The response is a sum of simple
+poles, so the transform can be done by residues:
+
+```
+ψ(t) = i e^{-iHt} ψ₀ Θ(t),     H = (ω₀ - i γ_wg/2) I + V(ω₀)
+```
+
+[`propagator_trace`](@ref) does exactly this — one eigendecomposition, `P(0) = 1`,
+no ringing, and it agrees with the grid route away from `t = 0` to `6e-3` on the
+trace and to the fourth digit on the decay rate. It assumes the coupling at `ω₀`,
+i.e. the Markovian regime; for long arrays where the `ω`-dependence of `V`
+(retardation) matters, the grid route stays the general method, and its
+`t ≲ 0.05` region should be read as the artefact.
+
+## Other known artefacts
+
+* `dω` has to resolve the collective linewidths even when only the shape matters.
+  `nof = 4000` on `±400` gives `dω = 0.2`, which is right for the 100-atom blocks
+  used here; for wider chains check that the trace stops moving when `nof` is
+  doubled.
+* `left_pulse` and `right_pulse` are overlaps with normalised plane waves
+  `exp(∓2πi z)/√n`, so they are bounded by 1, but at half-wavelength spacing
+  `L = ±R` and they are not orthogonal — their sum is not a probability.

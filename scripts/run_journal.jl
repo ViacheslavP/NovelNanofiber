@@ -21,32 +21,40 @@ nof = parse(Int, argval("nof", "4000"))
 f_max = parse(Float64, argval("fmax", "400"))
 seed = parse(Int, argval("seed", "1"))
 basis = Symbol(argval("basis", "elastic"))
+method = Symbol(argval("method", "propagator"))
 out_root = argval("out", "journal")
 basis in (:elastic, :raman) || error("--basis must be elastic or raman")
+method in (:propagator, :spectrum) || error("--method must be propagator or spectrum")
 
 t = range(-1, 8; length = 2000)
 stamp = Dates.format(now(UTC), dateformat"yyyy-mm-dd_HHMMSS")
-dir = joinpath(out_root, stamp * "_n$(n)_$(basis)")
+dir = joinpath(out_root, stamp * "_n$(n)_$(basis)_$(method)")
 
 mode = guided_mode()
 params = default_params()
 γ = gamma_wg(mode, params.R)
 
 @printf("mode: k = %.9f  vg = %.9f  γ_wg = %.6f\n", mode.k, mode.vg, γ)
-@printf("grid: %d frequencies on ±%g, %d time points on [%g, %g]\n",
-    nof, f_max, length(t), first(t), last(t))
-@printf("basis: %s\n", basis)
+@printf("basis: %s   method: %s\n", basis, method)
+method === :spectrum &&
+    @printf("grid: %d frequencies on ±%g, %d time points on [%g, %g]\n",
+        nof, f_max, length(t), first(t), last(t))
+method === :propagator && @printf("time: %d points on [%g, %g]\n", length(t), first(t), last(t))
 println("journal: ", dir)
 
 meta = run_metadata(; seed, n, d = 0.5, t, nof, f_max, solver = string(basis),
-    extra = ["mode_k" => mode.k, "mode_vg" => mode.vg, "gamma_wg" => γ,
-        "chain_radius" => params.R, "fiber_radius" => params.ar])
+    extra = ["method" => string(method), "mode_k" => mode.k, "mode_vg" => mode.vg,
+        "gamma_wg" => γ, "chain_radius" => params.R, "fiber_radius" => params.ar])
+# the frequency grid means nothing for the residue transform
+method === :propagator && filter!(kv -> first(kv) ∉ ("frequencies", "f_max"), meta)
 
 for sc in scenarios(; n, d = 0.5, seed)
     @printf("  %-16s %3d atoms  ", sc.name, length(sc))
     dim = basisdim(sc.chain, basis)
     elapsed = @elapsed begin
-        tr = run_scenario(params, mode, sc; t, nof, f_max, basis, progress = false)
+        tr = method === :propagator ?
+             propagator_trace(params, mode, sc.chain, t; basis = basis) :
+             run_scenario(params, mode, sc; t, nof, f_max, basis, progress = false)
         write_journal(dir, sc, tr; meta = meta)
     end
     @printf("dim %4d  done in %5.1f s   max population %.4f\n", dim, elapsed, maximum(tr.population))

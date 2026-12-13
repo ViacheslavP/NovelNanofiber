@@ -37,5 +37,6 @@ const REF_RAMAN_MATRIX, REF_RAMAN_NNZ = load_raman_reference()
     include("test_green.jl")
     include("test_solvers.jl")
     include("test_temporal.jl")
+    include("test_propagator.jl")
     include("test_scenarios.jl")
 end

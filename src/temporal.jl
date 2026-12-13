@@ -16,6 +16,10 @@ Two consequences of the finite window, both visible in the output:
 * it also rings: on a 100-atom chain the truncation pushes a single point at
   `t ≈ 0.01` about 13% above 1, and by `t = 0.1` the trace is physical again,
   so populations with `t ≲ 0.05` are an artefact of the window.
+
+Both come from the jump at `t = 0` and neither goes away with a finer grid — see
+[`propagator_trace`](@ref), which does the transform by residues and has no
+artefact at all.
 """
 
 """
@@ -38,6 +42,32 @@ function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractV
 end
 
 """
+The observables of a time-domain state `ψ(t)`, `(length(t), dim)`:
+
+* `population` — `Σ|ψ_i(t)|²`, the excitation left in the chain;
+* `initial` — `|⟨ψ₀|ψ(t)⟩|²`, the overlap with the initial state;
+* `inplace` — `Σ|c_i|²|ψ_i(t)|²`, the part that never left its atom;
+* `left`, `right` — `|⟨L|ψ(t)⟩|²` with the **normalised** counter-propagating
+  states `L = exp(-2πi z)/√n`, `R = exp(2πi z)/√n`, so both are bounded by 1 and
+  comparable between chain sizes. They are not orthogonal at half-wavelength
+  spacing (`L = ±R` there), so `left + right` is not a probability.
+"""
+function observables(ch::Chain, ψt::AbstractMatrix)
+    dim = size(ψt, 2)
+    ψ0 = initial_state(ch, dim)
+    left = exp.(-2π * im .* ch.z) ./ sqrt(length(ch))
+    right = exp.(2π * im .* ch.z) ./ sqrt(length(ch))
+    lfull = vcat(left, zeros(ComplexF64, dim - length(left)))
+    rfull = vcat(right, zeros(ComplexF64, dim - length(right)))
+    (t = nothing,
+        population = vec(sum(abs2, ψt; dims = 2)),
+        initial = abs2.(ψt * conj(ψ0)),
+        inplace = vec(sum(abs2, ψt .* transpose(ψ0); dims = 2)),
+        left = abs2.(ψt * conj(lfull)),
+        right = abs2.(ψt * conj(rfull)))
+end
+
+"""
     temporal_trace(chain, ψ, freqs, t)
 
 Time-domain observables as a named tuple of vectors over `t`:
@@ -49,17 +79,40 @@ Time-domain observables as a named tuple of vectors over `t`:
   `L = exp(-2πi z)`, `R = exp(2πi z)`.
 """
 function temporal_trace(ch::Chain, ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector)
-    ψt = inverse_fourier(ψ, freqs, t)
-    dim = size(ψt, 2)
-    ψ0 = initial_state(ch, dim)
-    left = exp.(-2π * im .* ch.z)
-    right = exp.(2π * im .* ch.z)
-    lfull = vcat(left, zeros(ComplexF64, dim - length(left)))
-    rfull = vcat(right, zeros(ComplexF64, dim - length(right)))
-    (t = collect(t),
-        population = vec(sum(abs2, ψt; dims = 2)),
-        initial = abs2.(ψt * conj(ψ0)),
-        inplace = vec(sum(abs2, ψt .* transpose(ψ0); dims = 2)),
-        left = abs2.(ψt * conj(lfull)),
-        right = abs2.(ψt * conj(rfull)))
+    merge(observables(ch, inverse_fourier(ψ, freqs, t)), (t = collect(t),))
+end
+
+"""
+    propagator_trace(p, mode, chain, t; basis=:elastic, ω0=1.0)
+
+The exact time domain with no frequency grid:
+
+    ψ(t) = i e^{-iHt} ψ₀ Θ(t),        H = (ω₀ - i γ_wg/2) I + V(ω₀)
+
+This is the Markovian regime — the coupling is taken at `ω₀` rather than swept
+over `ω`, which is what the paper assumes when the retardation across the array
+is negligible compared with the mirror response time. It costs one
+eigendecomposition instead of one solve per frequency, and it has neither of the
+two artefacts of the grid transform: `P(0) = 1` exactly (the excitation is
+there at `t = 0`), and nothing rings.
+
+Where the frequency dependence of `V` matters (long arrays, the non-Markovian
+regime), use [`spectrum`](@ref) + [`temporal_trace`](@ref) instead.
+"""
+function propagator_trace(p::GreenParams, m::Mode, ch::Chain, t::AbstractVector;
+    basis::Symbol = :elastic, ω0::Real = 1.0)
+    dim = basisdim(ch, basis)
+    γ = gamma_wg(m, p.R; γ = p.γ, paraxial = p.paraxial)
+    H = Matrix{ComplexF64}(supermatrix(p, m, ch, ω0; basis = basis))
+    for i in 1:dim
+        H[i, i] += ω0 - im * γ / 2
+    end
+    F = eigen(H)
+    coeff = F.vectors \ initial_state(ch, dim)
+    ψt = zeros(ComplexF64, length(t), dim)
+    for (k, tk) in enumerate(t)
+        tk < 0 && continue
+        ψt[k, :] = im .* (F.vectors * (exp.(-im .* F.values .* tk) .* coeff))
+    end
+    merge(observables(ch, ψt), (t = collect(t),))
 end
