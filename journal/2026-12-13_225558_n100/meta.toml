@@ -1,0 +1,16 @@
+date = "2026-12-13T22:56:03Z"
+julia = "1.11.9"
+seed = 1
+block_atoms = 100
+spacing = 0.5
+frequencies = 4000
+f_max = 400.0
+time_min = -1.0
+time_max = 8.0
+time_points = 2000
+basis = "elastic"
+mode_k = 1.0951842440126969
+mode_vg = 0.7019016374157235
+gamma_wg = 1.0449775387098483
+chain_radius = 2.4166097335306103
+fiber_radius = 1.6110731556870734

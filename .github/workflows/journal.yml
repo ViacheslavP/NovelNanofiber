@@ -1,0 +1,38 @@
+name: Journal
+
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: atoms per block
+        default: "100"
+      nof:
+        description: frequency points
+        default: "4000"
+      fmax:
+        description: half-width of the frequency window
+        default: "400"
+
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.11"
+
+      - uses: julia-actions/cache@v2
+
+      - name: Run the calculation
+        run: |
+          julia --project=. -e 'using Pkg; Pkg.instantiate()'
+          julia --project=. scripts/run_journal.jl \
+            --n "${{ inputs.n }}" --nof "${{ inputs.nof }}" --fmax "${{ inputs.fmax }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: journal
+          path: journal/
+          if-no-files-found: error

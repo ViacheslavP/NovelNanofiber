@@ -1,0 +1,41 @@
+@testset "interaction kernel" begin
+    m = guided_mode()
+    p = default_params()
+    ch = excited_chain(3, 0.5)
+    σ = sigma_blocks(p, m, ch, 0.0)
+
+    @test size(σ) == (3, 3, 3, 3)
+    # a single atom's own decay is γ_wg/2 in the resolvent, never here
+    @test all(iszero, σ[1, 1, :, :])
+    @test all(iszero, σ[2, 2, :, :])
+    @test all(iszero, σ[3, 3, :, :])
+    # the inter-atomic ππ coupling, against the 2020 run
+    @test σ[1, 2, 3, 3] ≈ REF_SIGMA_12 rtol = 1e-6
+    @test σ[1, 2, 3, 3] ≈ σ[2, 1, 3, 3] atol = 1e-15     # symmetric in the pair
+    @test !iszero(σ[1, 2, 1, 1])
+
+    V = supermatrix(p, m, ch, 0.0)
+    @test size(V) == (3, 3)
+    @test all(iszero, diag(V))
+    @test V[1, 2] ≈ REF_SIGMA_12 rtol = 1e-6
+
+    # frequency enters through the guided-mode phase, so V(ω) moves
+    @test supermatrix(p, m, ch, 0.0) != supermatrix(p, m, ch, 5.0)
+
+    Ve = supermatrix(p, m, ch, 0.0; extended = true)
+    @test size(Ve) == (15, 15)
+    @test all(iszero, diag(Ve))
+    @test Ve[1:3, 1:3] ≈ V
+    @test nnz(Ve) > nnz(sparse(V))
+    @test_throws ArgumentError supermatrix(p, m, excited_chain(1, 0.5), 0.0; extended = true)
+
+    # the radiation-modes switch is real, not decorative
+    σ_radiation = sigma_blocks(default_params(radiation = true), m, ch, 0.0)
+    @test σ_radiation != σ
+    @test all(iszero, σ_radiation[1, 1, :, :])
+
+    # a pair at half a wavelength is purely absorptive: no level shift
+    pair = supermatrix(p, m, excited_chain(2, 0.5), 0.0)
+    @test real(pair[1, 2]) ≈ 0 atol = 1e-12
+    @test imag(pair[1, 2]) > 0
+end
