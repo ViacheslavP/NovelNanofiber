@@ -1,5 +1,7 @@
 @testset "scenarios" begin
-    scs = scenarios(; n = 10, d = 0.5, seed = 3)
+    m = guided_mode()
+    d = guided_half_wavelength(m)
+    scs = scenarios(; n = 10, seed = 3, mode = m)
     @test length(scs) == 6
     @test [sc.name for sc in scs] ==
           ["dicke", "collective", "single_defect", "two_defects", "absorb_one_side", "absorb_env"]
@@ -9,20 +11,20 @@
     @test all(sum(abs2, sc.chain.c) ≈ 1 for sc in scs)
 
     collective = scs[2].chain
-    @test collective.z[11] - collective.z[10] ≈ 0.5     # mirror | excited | mirror
-    @test collective.z[21] - collective.z[20] ≈ 0.5
+    @test collective.z[11] - collective.z[10] ≈ d     # mirror | excited | mirror
+    @test collective.z[21] - collective.z[20] ≈ d
     @test argmax(abs2.(collective.c)) in 11:20
 
     single = scs[3].chain
-    @test single.z[11] - single.z[10] ≈ 0.25
-    @test single.z[21] - single.z[20] ≈ 0.5
+    @test single.z[11] - single.z[10] ≈ d / 2
+    @test single.z[21] - single.z[20] ≈ d
     @test argmax(abs2.(single.c)) in 1:10
 
     # the seed fixes the random absorbers, and a different seed moves them
-    @test scenarios(; n = 10, seed = 3)[5].chain.z == scs[5].chain.z
-    @test scenarios(; n = 10, seed = 4)[5].chain.z != scs[5].chain.z
+    @test scenarios(; n = 10, seed = 3, mode = m)[5].chain.z == scs[5].chain.z
+    @test scenarios(; n = 10, seed = 4, mode = m)[5].chain.z != scs[5].chain.z
     # the mirrors are ordered, the absorbers are not
-    @test diff(scs[5].chain.z[21:30]) != fill(0.5, 9)
+    @test diff(scs[5].chain.z[21:30]) != fill(d, 9)
 end
 
 @testset "journal" begin

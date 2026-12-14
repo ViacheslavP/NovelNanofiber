@@ -124,8 +124,9 @@ const _FIELD_COMPONENTS = (:E, :dE, :Ez, :Er, :Ephi)
     field(mode, :E, r)
 
 Field component of the fundamental mode at radius `r` (λ̄), normalised so that
-`∫ ε(r) |E|² dS = 1`. Components: `:E` (transverse), `:dE` (azimuthal),
-`:Ez` (axial), `:Er` and `:Ephi` (the two circular polarisations).
+`∫ ε(r) |E|² dS = 1`. `:E` and `:dE` are the two circular components (the
+azimuthal dependence is `e^{∓iφ}` and `e^{∓2iφ}`), `:Ez` is the axial one, and
+`:Er`, `:Ephi` are their radial and azimuthal (linear) combinations.
 """
 field(m::Mode, ::Val{:E}, r) = im * _E_raw(m, r) * m.scale
 field(m::Mode, ::Val{:dE}, r) = im * _dE_raw(m, r) * m.scale
@@ -138,16 +139,20 @@ field(m::Mode, which::Symbol, r) =
     throw(ArgumentError("unknown field component $which, expected one of $(_FIELD_COMPONENTS)"))
 
 """
-    gamma_wg(mode, R; γ=1, paraxial=true)
+    gamma_wg(mode, R; γ=1, λ=1, full_mode=true)
 
-Decay rate of a single atom at radius `R` in the fiber, in units of the vacuum
-rate `γ = 1`. The guided mode adds `8π d₀₀² ((1/vg - 1)(|E|² + |dE|² + |Ez|²) + |Ez|²)`,
-i.e. a few percent — this is the only place a single atom's decay is set.
+Decay rate of a single atom at radius `R` in the fiber: `γ` plus the guided-mode
+contribution `8π d₀₀² ((1/vg - 1)(|E|² + |dE|² + |Ez|²) + |Ez|²)` with
+`d₀₀² = γλ³/4`, i.e. a few percent. This is the only place a single atom's decay
+is set, and it scales with `γ` and `λ` the same way `dipole` does.
+
+`full_mode = true` keeps `dE` and `Ez` (the full mode); `false` drops them, which
+is the paraxial approximation.
 """
-function gamma_wg(m::Mode, R::Real; γ::Real = 1.0, paraxial::Bool = true)
-    d00sq = γ / 4
+function gamma_wg(m::Mode, R::Real; γ::Real = 1.0, λ::Real = 1.0, full_mode::Bool = true)
+    d00sq = γ * λ^3 / 4
     em = -field(m, Val(:E), R)
-    ep = paraxial ? -field(m, Val(:dE), R) : zero(em)
-    ez = paraxial ? field(m, Val(:Ez), R) : zero(em)
-    1 + 8 * d00sq * π * ((1 / m.vg - 1) * (abs2(em) + abs2(ep) + abs2(ez)) + abs2(ez))
+    ep = full_mode ? -field(m, Val(:dE), R) : zero(em)
+    ez = full_mode ? field(m, Val(:Ez), R) : zero(em)
+    γ + 8 * d00sq * π * ((1 / m.vg - 1) * (abs2(em) + abs2(ep) + abs2(ez)) + abs2(ez))
 end

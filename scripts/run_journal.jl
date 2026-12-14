@@ -3,17 +3,24 @@
 # Regenerate the journal: every scenario from the 2020 calculation, written to
 # journal/<timestamp>/ together with the metadata that fixes the run.
 #
-#   julia --project=. scripts/run_journal.jl [--n=100] [--nof=4000] [--fmax=400] [--out=journal]
+#   julia --project=. scripts/run_journal.jl [--n 100] [--nof 4000] [--fmax 400]
+#                                            [--basis elastic|raman]
+#                                            [--method propagator|spectrum]
+#                                            [--window hann|gauss|tukey|none] [--out journal]
 
 using NovelNanofiber
 using Dates
 using Printf
 
+# accepts both `--n 100` and `--n=100`
 function argval(name, default)
     flag = "--" * name
     idx = findfirst(==(flag), ARGS)
-    idx === nothing && return default
-    return ARGS[idx+1]
+    idx === nothing || return ARGS[idx+1]
+    prefix = flag * "="
+    matched = filter(a -> startswith(a, prefix), ARGS)
+    isempty(matched) && return default
+    return split(last(matched), "=")[2]
 end
 
 n = parse(Int, argval("n", "100"))
@@ -46,14 +53,20 @@ println("journal: ", dir)
 
 # only the inputs of the run: k, v_g and gamma_wg come out of (ω, n, a, R) and
 # are printed above, not recorded as if they were parameters
-meta = run_metadata(; seed, n, d = 0.5, t, nof, f_max, basis = string(basis),
+meta = run_metadata(; seed, n, d = guided_half_wavelength(mode), t, nof, f_max, basis = string(basis),
     extra = ["method" => string(method), "window" => string(window),
         "fiber_radius" => params.ar, "fiber_index" => params.n0,
-        "chain_radius" => params.R, "gamma" => params.γ, "lambda" => params.λ])
+        "chain_radius" => params.R, "gamma" => params.γ, "lambda" => params.λ,
+        "full_mode" => params.full_mode, "radiation" => params.radiation,
+        "ddi" => params.ddi, "mode_cutoff" => params.L])
 # the frequency grid and the window mean nothing for the residue transform
-method === :propagator && filter!(kv -> first(kv) ∉ ("frequencies", "f_max", "window"), meta)
+if method === :propagator
+    filter!(kv -> first(kv) ∉ ("frequencies", "f_max", "window"), meta)
+    (argval("nof", "") != "" || argval("fmax", "") != "") &&
+        @warn "--nof/--fmax are ignored by --method propagator (no frequency grid)"
+end
 
-for sc in scenarios(; n, d = 0.5, seed)
+for sc in scenarios(; n, seed, mode)
     @printf("  %-16s %3d atoms  ", sc.name, length(sc))
     dim = basisdim(sc.chain, basis)
     elapsed = @elapsed begin

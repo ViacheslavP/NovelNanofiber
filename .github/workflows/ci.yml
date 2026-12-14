@@ -31,5 +31,5 @@ jobs:
 
       - uses: julia-actions/julia-runtest@v1
 
-      - name: Rerun the tests on a coarse journal run
-        run: julia --project=. scripts/run_journal.jl --n 3 --nof 401 --fmax 50 --out journal/ci
+      - name: Run the journal end to end on a small chain
+        run: julia --project=. scripts/run_journal.jl --n 3 --out journal/ci

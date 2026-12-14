@@ -6,12 +6,18 @@ on:
       n:
         description: atoms per block
         default: "100"
+      method:
+        description: propagator (residues, default) or spectrum (frequency sweep)
+        default: "propagator"
       nof:
-        description: frequency points
+        description: frequency points — only used by method=spectrum
         default: "4000"
       fmax:
-        description: half-width of the frequency window
+        description: half-width of the frequency window — only method=spectrum
         default: "400"
+      basis:
+        description: elastic (n states) or raman (n + 2n(n-1))
+        default: "elastic"
 
 jobs:
   journal:
@@ -29,7 +35,9 @@ jobs:
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate()'
           julia --project=. scripts/run_journal.jl \
-            --n "${{ inputs.n }}" --nof "${{ inputs.nof }}" --fmax "${{ inputs.fmax }}"
+            --n "${{ inputs.n }}" --method "${{ inputs.method }}" \
+            --basis "${{ inputs.basis }}" \
+            --nof "${{ inputs.nof }}" --fmax "${{ inputs.fmax }}"
 
       - uses: actions/upload-artifact@v4
         with:

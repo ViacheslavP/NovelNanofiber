@@ -1,7 +1,8 @@
 @testset "interaction kernel" begin
     m = guided_mode()
+    d = guided_half_wavelength(m)
     p = default_params()
-    ch = excited_chain(3, 0.5)
+    ch = excited_chain(3, d; k = m.k)
     σ = sigma_blocks(p, m, ch, 0.0)
 
     @test size(σ) == (3, 3, 3, 3)
@@ -9,7 +10,7 @@
     @test all(iszero, σ[1, 1, :, :])
     @test all(iszero, σ[2, 2, :, :])
     @test all(iszero, σ[3, 3, :, :])
-    # the inter-atomic ππ coupling, against the 2020 run
+    # the inter-atomic σσ coupling, against the 2020 run
     @test σ[1, 2, 3, 3] ≈ REF_SIGMA_12 rtol = 1e-6
     @test σ[1, 2, 3, 3] ≈ σ[2, 1, 3, 3] atol = 1e-15     # symmetric in the pair
     @test !iszero(σ[1, 2, 1, 1])
@@ -31,7 +32,7 @@
     @test nnz(Vr) == REF_RAMAN_NNZ
     # the whole matrix, against the 2020 code entry by entry
     @test maximum(abs, Vr - REF_RAMAN_MATRIX) < 1e-11
-    @test_throws ArgumentError supermatrix(p, m, excited_chain(1, 0.5), 0.0; basis = :raman)
+    @test_throws ArgumentError supermatrix(p, m, excited_chain(1, d; k = m.k), 0.0; basis = :raman)
     @test_throws ArgumentError supermatrix(p, m, ch, 0.0; basis = :tripod)
 
     # the radiation-modes switch is real, not decorative
@@ -39,8 +40,11 @@
     @test σ_radiation != σ
     @test all(iszero, σ_radiation[1, 1, :, :])
 
-    # a pair at half a wavelength is purely absorptive: no level shift
-    pair = supermatrix(p, m, excited_chain(2, 0.5), 0.0)
+    # a chain built for another wave number is refused, not silently mixed
+    @test_throws ArgumentError sigma_blocks(p, m, excited_chain(3, 0.5), 0.0)
+
+    # a pair at half a guided wavelength is purely absorptive: no level shift
+    pair = supermatrix(p, m, excited_chain(2, d; k = m.k), 0.0)
     @test real(pair[1, 2]) ≈ 0 atol = 1e-12
     @test imag(pair[1, 2]) > 0
 end

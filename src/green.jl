@@ -21,7 +21,7 @@ struct GreenParams
     ar::Float64
     R::Float64
     L::Float64
-    paraxial::Bool
+    full_mode::Bool
     radiation::Bool
     ddi::Float64
 end
@@ -35,14 +35,17 @@ keeps only the guided mode).
 """
 function default_params(; γ::Real = 1.0, λ::Real = 1.0, n0::Real = 1.45,
     ar::Real = 2π * 200 / 780, R::Union{Nothing, Real} = nothing, L::Real = 2π,
-    paraxial::Bool = true, radiation::Bool = false, ddi::Real = 1.0)
-    GreenParams(γ, λ, n0, ar, R === nothing ? 1.5 * ar : R, L, paraxial, radiation, ddi)
+    full_mode::Bool = true, radiation::Bool = false, ddi::Real = 1.0)
+    GreenParams(γ, λ, n0, ar, R === nothing ? 1.5 * ar : R, L, full_mode, radiation, ddi)
 end
 
 # γ/ω of the atomic line: the phase the guided mode picks up over one atom
 const EPS_RATIO = 2π * 6.065 / (384 * 1e6)
 
 dipole(p::GreenParams) = sqrt(p.γ / 4 * p.λ^3)
+
+# spacing that puts neighbouring atoms half a guided wavelength apart
+guided_half_wavelength(m::Mode) = π / m.k
 
 # no conjugation: the vectors arrive already conjugated, as in np.outer
 outerprod(a, b) = a * transpose(b)
@@ -64,10 +67,11 @@ struct Kernel
 end
 
 function kernel(p::GreenParams, m::Mode, ch::Chain)
-    zs = 2π .* ch.z
+    ch.k == m.k || throw(ArgumentError("chain was built for k=$(ch.k), mode is k=$(m.k)"))
+    zs = ch.k .* ch.z
     n = length(zs)
     rpos = abs.(zs .- zs')
-    rposf = rpos ./ (1.09 * 2π)
+    rposf = rpos ./ m.k      # the same distances back in λ̄, for the free-space part
     eye = Matrix{ComplexF64}(I, n, n)
     if p.radiation
         D1 = p.ddi .* (1 .- im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3) .* exp.(2π * im .* rposf)
@@ -78,8 +82,8 @@ function kernel(p::GreenParams, m::Mode, ch::Chain)
         D2 = zeros(ComplexF64, n, n)
     end
     em = -field(m, Val(:E), p.R)
-    ep = p.paraxial ? -field(m, Val(:dE), p.R) : zero(em)
-    ez = p.paraxial ? field(m, Val(:Ez), p.R) : zero(em)
+    ep = p.full_mode ? -field(m, Val(:dE), p.R) : zero(em)
+    ez = p.full_mode ? field(m, Val(:Ez), p.R) : zero(em)
     forward = outerprod([em, ez, ep], conj([-em, ez, -ep])) +
               outerprod(conj([-ep, ez, -em]), [ep, ez, em])
     backward = outerprod([-em, ez, -ep], conj([em, ez, ep])) +
@@ -146,11 +150,10 @@ bases:
   channel is included.
 
 The 3×3 block is ordered `[σ⁻, π, σ⁺]` (the order the 2020 sources build it in),
-so its `[3,3]` element is `σ⁺σ⁺`, not ππ. Which channel carries the transport is
-a physics question, not a coding one: the author's reading is that it is `σ→π`,
-with a sign opposite to the mode's azimuthal index by angular-momentum
-conservation, while the code couples through `σ⁺σ⁺`. The two differ, and the
-question is left open here rather than silently decided.
+so its `[3,3]` element — the one the elastic states are coupled through — is
+`σ⁺σ⁺`. That is the transport channel: `σ→σ`. The two remaining columns are the
+Raman channels, which only the `:raman` basis uses; there are no `σ` levels in
+the excited manifold, one excited level sits above the three ground ones.
 """
 function supermatrix(p::GreenParams, m::Mode, ch::Chain, ω::Real; basis::Symbol = :elastic)
     k = kernel(p, m, ch)

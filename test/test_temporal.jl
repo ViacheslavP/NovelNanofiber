@@ -1,8 +1,9 @@
 @testset "spectrum to time" begin
     m = guided_mode()
+    d = guided_half_wavelength(m)
     p = default_params()
     γ = gamma_wg(m, p.R)
-    ch = excited_chain(1, 0.5)
+    ch = excited_chain(1, d; k = m.k)
 
     freqs = range(-400, 400; length = 20001)
     ψ = spectrum(p, m, ch, freqs; progress = false)
@@ -28,7 +29,7 @@
     @test_throws ArgumentError inverse_fourier(ψ, skewed, t)
 
     # a chain: away from the jump at t = 0 the population is a probability
-    chain3 = excited_chain(3, 0.5)
+    chain3 = excited_chain(3, d; k = m.k)
     grid = range(-200, 200; length = 4001)
     ψ3 = spectrum(p, m, chain3, grid; progress = false)
     tr3 = temporal_trace(chain3, ψ3, grid, range(0.0, 8.0; length = 81))

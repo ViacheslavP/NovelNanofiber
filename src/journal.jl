@@ -1,6 +1,8 @@
 """
 The journal: one directory per run, one CSV per scenario, plus `meta.toml`
-recording what produced it.
+recording what produced it — the inputs of the run and the two identifiers that
+pin the code (`commit`, `version`). Derived numbers such as `k`, `v_g` or
+`γ_wg` are deliberately left out: they are outputs.
 
     journal/2026-12-13_2210/
         meta.toml
@@ -52,6 +54,22 @@ function write_meta(dir::AbstractString, meta::AbstractVector)
     path
 end
 
+function _git_commit()
+    try
+        readchomp(`git rev-parse --short HEAD`)
+    catch
+        "unknown"
+    end
+end
+
+function _package_version()
+    try
+        string(pkgversion(@__MODULE__))
+    catch
+        "unknown"
+    end
+end
+
 _toml_value(v::AbstractString) = repr(String(v))
 _toml_value(v::Bool) = v ? "true" : "false"
 _toml_value(v::Real) = string(v)
@@ -67,6 +85,8 @@ function run_metadata(; seed::Integer, n::Integer, d::Real, t, nof::Integer,
     f_max::Real, basis::AbstractString, extra::AbstractVector = Pair{String,Any}[])
     meta = Pair{String,Any}[
         "date" => Dates.format(now(UTC), dateformat"yyyy-mm-ddTHH:MM:SSZ"),
+        "commit" => _git_commit(),
+        "version" => _package_version(),
         "julia" => string(VERSION),
         "seed" => seed,
         "block_atoms" => n,

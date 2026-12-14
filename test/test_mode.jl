@@ -28,6 +28,13 @@
     @test gamma_wg(m, p.R) > 1                            # guided mode adds decay
     @test gamma_wg(m, p.R; γ = 2.0) > gamma_wg(m, p.R)    # scales with the vacuum rate
 
+    # the rate follows the vacuum rate, and the wavelength, the same way dipole does
+    @test gamma_wg(m, p.R; γ = 2.0) ≈ 2 * gamma_wg(m, p.R) rtol = 1e-12
+    @test gamma_wg(m, p.R; λ = 2.0) > gamma_wg(m, p.R)      # d₀₀² ∝ λ³
+    @test gamma_wg(m, p.R; full_mode = false) < gamma_wg(m, p.R)
+    @test guided_half_wavelength(m) ≈ π / m.k
+    @test m.k * guided_half_wavelength(m) ≈ π               # one π of phase per atom
+
     thinner = guided_mode(1.0, 1.45, 1.0)
     @test gamma_wg(thinner, 1.5) != gamma_wg(m, p.R)
     @test gamma_wg(thinner, 1.5) > 1

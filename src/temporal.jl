@@ -67,23 +67,24 @@ The observables of a time-domain state `ψ(t)`, `(length(t), dim)`:
 
 * `population` — `Σ|ψ_i(t)|²`, the excitation left in the chain;
 * `initial` — `|⟨ψ₀|ψ(t)⟩|²`, the overlap with the initial state;
-* `inplace` — `Σ|c_i|²|ψ_i(t)|²`, the part that never left its atom;
+* `inplace` — `Σ_{i∈segment}|ψ_i(t)|²`, the population left in the segment that
+  was excited (1 at `t = 0`), i.e. the paper's "central segment" probability;
 * `left`, `right` — `|⟨L|ψ(t)⟩|²` with the **normalised** counter-propagating
-  states `L = exp(-2πi z)/√n`, `R = exp(2πi z)/√n`, so both are bounded by 1 and
-  comparable between chain sizes. They are not orthogonal at half-wavelength
-  spacing (`L = ±R` there), so `left + right` is not a probability.
+  states `L = exp(-ikz)/√n`, `R = exp(ikz)/√n`, so both are bounded by 1 and
+  comparable between chain sizes. They are not orthogonal at half a guided
+  wavelength (`L = ±R` there), so `left + right` is not a probability.
 """
 function observables(ch::Chain, ψt::AbstractMatrix)
     dim = size(ψt, 2)
     ψ0 = initial_state(ch, dim)
-    left = exp.(-2π * im .* ch.z) ./ sqrt(length(ch))
-    right = exp.(2π * im .* ch.z) ./ sqrt(length(ch))
+    left = exp.(-im .* ch.k .* ch.z) ./ sqrt(length(ch))
+    right = exp.(im .* ch.k .* ch.z) ./ sqrt(length(ch))
     lfull = vcat(left, zeros(ComplexF64, dim - length(left)))
     rfull = vcat(right, zeros(ComplexF64, dim - length(right)))
     (t = nothing,
         population = vec(sum(abs2, ψt; dims = 2)),
         initial = abs2.(ψt * conj(ψ0)),
-        inplace = vec(sum(abs2, ψt .* transpose(ψ0); dims = 2)),
+        inplace = vec(sum(abs2, ψt[:, excited_atoms(ch)]; dims = 2)),
         left = abs2.(ψt * conj(lfull)),
         right = abs2.(ψt * conj(rfull)))
 end
@@ -95,7 +96,8 @@ Time-domain observables as a named tuple of vectors over `t`:
 
 * `population` — `Σ|ψ_i(t)|²`, the excitation left in the chain;
 * `initial` — `|⟨ψ₀|ψ(t)⟩|²`, the overlap with the initial state;
-* `inplace` — `Σ|c_i|²|ψ_i(t)|²`, the part that never left its atom;
+* `inplace` — `Σ_{i∈segment}|ψ_i(t)|²`, the population left in the segment that
+  was excited (1 at `t = 0`), i.e. the paper's "central segment" probability;
 * `left`, `right` — `|⟨L|ψ(t)⟩|²` for the two counter-propagating states
   `L = exp(-2πi z)`, `R = exp(2πi z)`.
 """
@@ -105,14 +107,14 @@ function temporal_trace(ch::Chain, ψ::AbstractMatrix, freqs::AbstractVector, t:
 end
 
 """
-    propagator_trace(p, mode, chain, t; basis=:elastic, ω0=1.0)
+    propagator_trace(p, mode, chain, t; basis=:elastic)
 
 The exact time domain with no frequency grid:
 
-    ψ(t) = i e^{-iHt} ψ₀ Θ(t),        H = (ω₀ - i γ_wg/2) I + V(ω₀)
+    ψ(t) = i e^{-iHt} ψ₀ Θ(t),        H = (-i γ_wg/2) I + V(0)
 
-This is the Markovian regime — the coupling is taken at `ω₀` rather than swept
-over `ω`, which is what the paper assumes when the retardation across the array
+This is the Markovian regime — the coupling is taken at resonance rather than
+swept over `ω`, which is what the paper assumes when the retardation across the array
 is negligible compared with the mirror response time. It costs one
 eigendecomposition instead of one solve per frequency, and it has neither of the
 two artefacts of the grid transform: `P(0) = 1` exactly (the excitation is
@@ -122,12 +124,12 @@ Where the frequency dependence of `V` matters (long arrays, the non-Markovian
 regime), use [`spectrum`](@ref) + [`temporal_trace`](@ref) instead.
 """
 function propagator_trace(p::GreenParams, m::Mode, ch::Chain, t::AbstractVector;
-    basis::Symbol = :elastic, ω0::Real = 1.0)
+    basis::Symbol = :elastic)
     dim = basisdim(ch, basis)
-    γ = gamma_wg(m, p.R; γ = p.γ, paraxial = p.paraxial)
-    H = Matrix{ComplexF64}(supermatrix(p, m, ch, ω0; basis = basis))
+    γ = gamma_wg(m, p.R; γ = p.γ, λ = p.λ, full_mode = p.full_mode)
+    H = Matrix{ComplexF64}(supermatrix(p, m, ch, 0.0; basis = basis))
     for i in 1:dim
-        H[i, i] += ω0 - im * γ / 2
+        H[i, i] -= im * γ / 2
     end
     F = eigen(H)
     coeff = F.vectors \ initial_state(ch, dim)

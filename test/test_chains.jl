@@ -32,6 +32,14 @@
     @test abs2(excited_join.c[2]) ≈ 1
     @test angle(excited_join.c[2] / exp(2π * im * 0.25)) ≈ 0 atol = 1e-12
 
+    # the guided wave number travels with the chain and sets the phase
+    km = guided_mode().k
+    d = guided_half_wavelength(guided_mode())
+    ech = excited_chain(3, d; k = km)
+    @test ech.k == km
+    @test angle(ech.c[2] / ech.c[1]) ≈ -π atol = 1e-12      # half a guided wavelength
+    @test_throws ArgumentError join_chains(ech, ground_chain(2, d; k = 2π); gap = d)
+
     rng_a = chain(5, 0.5; random = true, rng = MersenneTwister(7))
     rng_b = chain(5, 0.5; random = true, rng = MersenneTwister(7))
     @test rng_a.z == rng_b.z
