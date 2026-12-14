@@ -13,7 +13,7 @@ struct Chain
     c::Vector{ComplexF64}
     k::Float64
 
-    function Chain(z::AbstractVector{<:Real}, c::AbstractVector{<:Complex}; k::Real = 2π)
+    function Chain(z::AbstractVector{<:Real}, c::AbstractVector{<:Complex}; k::Real = 1.0)
         length(z) == length(c) ||
             throw(DimensionMismatch("$(length(z)) positions but $(length(c)) amplitudes"))
         any(!isfinite, z) && throw(ArgumentError("positions must be finite"))
@@ -30,15 +30,15 @@ Base.length(ch::Chain) = length(ch.z)
 Base.:(==)(a::Chain, b::Chain) = a.z == b.z && a.c == b.c && a.k == b.k
 
 """
-    chain(n, d; k=2π, random=false, rng=default_rng())
+    chain(n, d; k=1.0, random=false, rng=default_rng())
 
 `n` atoms spaced by `d` (λ̄) from `z = 0`, all with equal amplitude. `k` is the
-guided wave number the phases are measured with — the mode's, for a chain in the
-fiber, where `d = π/k` is half a guided wavelength.
+wave number (1/λ̄) the phases are measured with — `1.0` in free space, or
+`mode.k` for a chain in the fiber, where `d = π/k` is half a guided wavelength.
 With `random=true` the spacings are drawn uniformly from the same range and
 sorted, so the chain length stays `≈ n*d`.
 """
-function chain(n::Integer, d::Real; k::Real = 2π, random::Bool = false,
+function chain(n::Integer, d::Real; k::Real = 1.0, random::Bool = false,
     rng = Random.default_rng())
     n > 0 || throw(ArgumentError("chain needs at least one atom"))
     d > 0 || throw(ArgumentError("spacing must be positive"))

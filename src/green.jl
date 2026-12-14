@@ -7,12 +7,12 @@ Green's function when `radiation = true`). Its **diagonal is zero**: a single
 atom's own decay is `γ_wg/2` in the resolvent, so keeping it here too would
 count it twice.
 
-The resolvent is
+The resolvent at detuning `ω` (zero is resonance) is
 
-    R(ω) = (ω₀ - ω - i γ_wg/2) I + V(ω),        ψ(ω) = R(ω)⁻¹ ψ₀
+    R(ω) = (-ω - i γ_wg/2) I + V(ω),        ψ(ω) = R(ω)⁻¹ ψ₀
 
 with `V[i, j] = σ[i, j][σ⁺σ⁺]` for the elastic basis, so the pole of a single
-atom sits at `ω = ω₀ - i γ_wg/2` and its linewidth is `γ_wg`.
+atom sits at `ω = -i γ_wg/2` and its linewidth is `γ_wg`.
 """
 struct GreenParams
     γ::Float64
@@ -67,16 +67,18 @@ struct Kernel
 end
 
 function kernel(p::GreenParams, m::Mode, ch::Chain)
-    ch.k == m.k || throw(ArgumentError("chain was built for k=$(ch.k), mode is k=$(m.k)"))
+    isapprox(ch.k, m.k) || throw(ArgumentError("chain was built for k=$(ch.k), mode is k=$(m.k)"))
+    isapprox(p.n0, m.n) || throw(ArgumentError("params has n0=$(p.n0), mode has n=$(m.n)"))
+    isapprox(p.ar, m.ar) || throw(ArgumentError("params has ar=$(p.ar), mode has ar=$(m.ar)"))
     zs = ch.k .* ch.z
     n = length(zs)
     rpos = abs.(zs .- zs')
-    rposf = rpos ./ m.k      # the same distances back in λ̄, for the free-space part
+    rposf = rpos ./ m.k      # the same distances back in λ̄ (k₀ Δz), for the free-space part
     eye = Matrix{ComplexF64}(I, n, n)
     if p.radiation
-        D1 = p.ddi .* (1 .- im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3) .* exp.(2π * im .* rposf)
+        D1 = p.ddi .* (1 .- im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3) .* exp.(im .* rposf)
         D1 = D1 .* (1 .- eye)
-        D2 = -p.ddi .* (3 .- 3im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3 .* exp.(2π * im .* rposf))
+        D2 = -p.ddi .* (3 .- 3im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3 .* exp.(im .* rposf))
     else
         D1 = zeros(ComplexF64, n, n)
         D2 = zeros(ComplexF64, n, n)
@@ -100,7 +102,7 @@ _guided_propagator(k::Kernel, m::Mode, ω::Float64) =
     2im * π .* exp.(im .* (1 .+ m.vp / m.vg .* EPS_RATIO .* ω) .* k.rpos) ./ m.vg
 
 _sub_propagator(p::GreenParams, k::Kernel) = p.radiation ?
-    -2im * π .* exp.(2im * π .* k.rposf) .* (k.rpos .< p.L) : zeros(ComplexF64, size(k.rpos))
+    -2im * π .* exp.(im .* k.rposf) .* (k.rpos .< p.L) : zeros(ComplexF64, size(k.rpos))
 
 """
     sigma_blocks(p, mode, chain, ω)

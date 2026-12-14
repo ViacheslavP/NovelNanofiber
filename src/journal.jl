@@ -56,7 +56,10 @@ end
 
 function _git_commit()
     try
-        readchomp(`git rev-parse --short HEAD`)
+        repo = dirname(@__DIR__)
+        rev = readchomp(`git -C $repo rev-parse --short HEAD`)
+        dirty = !isempty(strip(read(`git -C $repo status --porcelain --untracked-files=no`, String)))
+        dirty ? rev * "-dirty" : rev
     catch
         "unknown"
     end

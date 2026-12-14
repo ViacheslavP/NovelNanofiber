@@ -6,7 +6,8 @@
     @test all(ch.c .≈ ch.c[1])
 
     excited = excited_chain(4, 0.5)
-    @test excited.c ≈ exp.(-2π * im .* excited.z) ./ 2
+    @test excited.k == 1.0
+    @test excited.c ≈ exp.(-im .* excited.z) ./ 2
     @test sum(abs2, excited.c) ≈ 1
 
     ground = ground_chain(3, 0.5)
@@ -30,7 +31,7 @@
     # the phase of the incoming block is carried over, not dropped
     excited_join = join_chains(ground_chain(1, 0.5), excited_chain(1, 0.5); gap = 0.25)
     @test abs2(excited_join.c[2]) ≈ 1
-    @test angle(excited_join.c[2] / exp(2π * im * 0.25)) ≈ 0 atol = 1e-12
+    @test angle(excited_join.c[2] / exp(im * 0.25)) ≈ 0 atol = 1e-12
 
     # the guided wave number travels with the chain and sets the phase
     km = guided_mode().k

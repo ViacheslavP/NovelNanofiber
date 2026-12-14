@@ -1,13 +1,13 @@
 """
 The resolvent and the frequency sweep.
 
-For a chain of `n` atoms, `ψ(ω) = R(ω)⁻¹ ψ₀` with
+For a chain of `n` atoms, `ψ(ω) = R(ω)⁻¹ ψ₀` at detuning `ω` with
 
-    R(ω) = (ω₀ - ω - i γ_wg/2) I + V(ω)
+    R(ω) = (-ω - i γ_wg/2) I + V(ω)
 
 `V` carries the inter-atomic coupling only; the single-atom rate `γ_wg` is a
-scalar on the diagonal. The pole of one atom therefore sits at
-`ω₀ - i γ_wg/2` and its linewidth is `γ_wg`, which is what the tests pin.
+scalar on the diagonal. The pole of one atom therefore sits at `-i γ_wg/2`
+(resonance at `ω = 0`) and its linewidth is `γ_wg`, which is what the tests pin.
 """
 
 """

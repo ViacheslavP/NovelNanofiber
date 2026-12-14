@@ -2,16 +2,18 @@
 Atom chains near a nanofiber: collective decay, Dyson resummation of the
 guided-mode interaction, and the spectrum-to-time map.
 
-Units: ħ = c = 1, frequencies in units of the atomic frequency ω₀ = 1,
-lengths in reduced wavelengths λ̄, time in 1/ω₀. The vacuum decay rate of the
-excited level is γ = 1; the rate including the guided mode is [`gamma_wg`](@ref)
-and is slightly larger.
+Units: ħ = c = 1, lengths in the free-space reduced wavelength λ̄ = λ₀/2π,
+time in 1/γ (vacuum decay rate γ = 1). In [`guided_mode`](@ref), `ω` is the
+carrier optical frequency in units of ω₀ = 1; in [`resolvent`](@ref) and
+[`spectrum`](@ref), `ω` is the detuning from atomic resonance in units of `γ`
+(zero is resonance). The single-atom decay rate including the guided mode is
+[`gamma_wg`](@ref) and is slightly larger than `γ`.
 
 The resolvent follows the Dyson form
 
-    ψ(ω) = (ω₀ - ω - i γ_wg/2 - Σ(ω))⁻¹ ψ₀
+    ψ(ω) = ((-ω - i γ_wg/2) I + V(ω))⁻¹ ψ₀
 
-with `Σ` carrying only the inter-atomic coupling: a single atom's own decay
+with `V` carrying only the inter-atomic coupling: a single atom's own decay
 lives in `γ_wg/2` and nowhere else, so the two are never counted twice.
 """
 module NovelNanofiber

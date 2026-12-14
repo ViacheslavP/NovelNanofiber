@@ -25,9 +25,12 @@ Dyson-resummed inter-atomic interaction, and the spectrum-to-time map.
 * The atoms sit **half a guided wavelength** apart, `d = π/k`, where `k` (1/λ̄) is
   the guided wave number of the mode — that is the Bragg condition, and the
   guided phase between neighbours is `k d = π`.
-* Frequencies are **detunings** from the atomic resonance, `ω = ω_photon - ω₀`:
-  zero is the resonance. The Lamb shift of the transition (free space plus
-  waveguide) is not computed here, so no extra term appears in the denominator.
+* Frequencies in the Dyson resolvent (`resolvent`, `spectrum`) are **detunings**
+  from the atomic resonance in units of `γ = 1`, `ω = ω_photon - ω₀`: zero is
+  the resonance. The Lamb shift of the transition (free space plus waveguide) is
+  not computed here, so no extra term appears in the denominator. By contrast,
+  `guided_mode(; ω = 1.0)` takes the carrier optical frequency in units of
+  `ω₀ = 1`.
 * Time is in `1/γ`, the free-space decay rate being `γ = 1`. The rate including
   the guided mode is `γ_wg ≈ 1.045` and is computed from the mode, not assumed.
 
@@ -57,10 +60,11 @@ Two bases are available:
 | `:raman`   | `1 + 2(n-1)`    | `n + 2n(n-1)`  | `σ→σ` plus the two Raman ones  |
 
 `:elastic` is the model the superradiant mode develops through, and it is the one
-behind Fig. 2 — the Raman basis was not used for the figures. `:raman` adds all
-the Raman states of every atom pair; on 3- and 5-atom chains it moves the
-population trace by `≈1e-4` and the decay rate in the fourth digit, i.e. it is a
-correction, not the leading physics.
+behind Fig. 2 — the Raman basis was not used for the figures. `:raman` adds the
+single-Raman states (at most one atom in a Raman ground sublevel, two choices
+per atom pair); on 3- and 5-atom chains it moves the population trace by
+`≈1e-4` and the decay rate in the fourth digit, i.e. it is a correction, not the
+leading physics.
 
 ## The physics
 
@@ -130,8 +134,10 @@ Two ways to reach the time domain:
   carries the truncation artefact described below.
 
 Observables: `population` (`Σ|ψ_i|²`), `initial` (`|⟨ψ₀|ψ⟩|²`), `inplace` (the
-population left in the segment that was excited, `1` at `t = 0`), and `left` /
-`right` (overlaps with the normalised counter-propagating plane waves).
+population left in the segment that was excited, `1` at `t = 0`, including
+Raman states whose excited atom sits in that segment), and `left` /
+`right` (overlaps with the normalised counter-propagating plane waves, projected
+onto the elastic subspace).
 
 ## Journal
 
@@ -212,11 +218,10 @@ equations had drifted apart.
   mode; the keyword is now `full_mode` and the name matches what it does.
 * **The random absorbers are seeded**, so a run is reproducible.
 * **Both bases are selectable.** The 2020 code defaulted to `super_matrix_small`
-  (`n`) and only `super_matrix_ext` built the `n + 2n(n-1)` matrix; its
-  `SINGLE_RAMAN` flag was never read, so the single-Raman mode it named could not
-  be reached. Now `basis = :elastic` (`n`) and `basis = :raman` (`n + 2n(n-1)`,
-  all Raman states) are explicit, and the Raman matrix is checked entry by entry
-  against the 2020 output.
+  (`n`) and only `super_matrix_ext` built the single-Raman `n + 2n(n-1)` matrix;
+  its `SINGLE_RAMAN` flag was never read. Now `basis = :elastic` (`n`) and
+  `basis = :raman` (`n + 2n(n-1)`, single-Raman subspace) are explicit, and the
+  Raman matrix is checked entry by entry against the 2020 output.
 * **Dead code removed**: the unused `Fourier`/`efficiency`/`gmode`/`wrap_bypass`
   paths, the `solver='1'/'2'` branches that fell through to `NameError`, and the
   `zpos[0] - zpos[-1] > 1e4` branch that could never be true.
@@ -278,10 +283,25 @@ resonance, i.e. the Markovian regime; where the `ω`-dependence of `V`
   join applies `exp(+ik·offset)`. Possibly the join should be the conjugate;
   inherited from 2020 and left as is.
 * **The radiation-mode path** (`radiation = true`) is inherited and unvalidated:
-  `D1` and `D2` carry the exponent with opposite signs, and `ddi` multiplies all
+  its free-space phase now uses `rposf` in `λ̄` (`exp(i rposf)`), but `D1` and
+  `D2` still carry the exponent with opposite signs, and `ddi` multiplies all
   three terms of the free-space kernel where the 2020 code gated only the
   near-field `1/r³` one. Every run here has `radiation = false`, so it never
   executes; it is kept, not deleted, and needs a reference to be trusted.
+* **Factor of `2π` in `EPS_RATIO`.** `EPS_RATIO = 2π * 6.065 / (384 * 1e6)` is
+  inherited from 2020; for Rb-87 D2 (`Γ/2π = 6.065 MHz`, `ν₀ = 384 THz`) the
+  `2π` would normally cancel.
+* **Duplicated random absorber.** `scenarios()` constructs one random `absorber`
+  and reuses it twice in `absorb_one_side` and `absorb_env` (matching 2020
+  `main.py`), and random chains begin at a random `z[1] > 0` with no minimum
+  inter-atomic spacing.
+* **Paper-figure comparison.** The test suite anchors against 2020 code outputs,
+  not yet directly against the published PRA 103, 043716 figures or
+  `master2:data/29.05.20/figures.csv`.
+* **Polarisation label (`σ⁺` vs `σ⁻`).** For `F_g = 1, m = +1 → F_e = 0, m_e = 0`
+  the elastic transition is `Δm = -1` (`σ⁻`), while `[3,3]` is labelled `σ⁺σ⁺`
+  (identical to `[1,1]` in `:elastic`, potentially relevant to helicity signs in
+  `:raman`).
 
 ## Other known artefacts
 

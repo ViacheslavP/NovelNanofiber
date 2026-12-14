@@ -98,7 +98,7 @@ function _polar_mode_ratio(ha, qa)
     )
 end
 
-# transverse (E), azimuthal (dE) and axial (Ez) components, unnormalised
+# circular (E, dE) and axial (Ez) components, unnormalised
 _E_raw(m::Mode, r) = r < m.ar ?
     -m.k / 2 / m.ha * m.ar * (1 - m.s) * besselj(0, m.ha * r / m.ar) * sqrt(2) / besselj(1, m.ha) :
     -m.k / 2 / m.qa * m.ar * (1 - m.s) * besselk(0, m.qa * r / m.ar) * sqrt(2) / besselk(1, m.qa)
@@ -124,9 +124,10 @@ const _FIELD_COMPONENTS = (:E, :dE, :Ez, :Er, :Ephi)
     field(mode, :E, r)
 
 Field component of the fundamental mode at radius `r` (λ̄), normalised so that
-`∫ ε(r) |E|² dS = 1`. `:E` and `:dE` are the two circular components (the
-azimuthal dependence is `e^{∓iφ}` and `e^{∓2iφ}`), `:Ez` is the axial one, and
-`:Er`, `:Ephi` are their radial and azimuthal (linear) combinations.
+`∫ ε(r) |E|² dS = 1`. `:E` (azimuthally uniform, `J₀/K₀`) and `:dE` (`e^{∓2iφ}`,
+`J₂/K₂`) are the two circular components, `:Ez` (`e^{∓iφ}`, `J₁/K₁`) is the
+axial component, and `:Er`, `:Ephi` are their radial and azimuthal (cylindrical)
+combinations.
 """
 field(m::Mode, ::Val{:E}, r) = im * _E_raw(m, r) * m.scale
 field(m::Mode, ::Val{:dE}, r) = im * _dE_raw(m, r) * m.scale

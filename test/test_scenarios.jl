@@ -54,6 +54,8 @@ end
         basis = "elastic")
     keys_ = first.(meta)
     @test "seed" in keys_
+    @test "commit" in keys_
+    @test "version" in keys_
     @test "julia" in keys_
     @test "frequencies" in keys_
     @test last(meta[findfirst(==("frequencies"), keys_)]) == 401

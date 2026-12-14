@@ -33,10 +33,17 @@
     @test maximum(prr.population) ≈ 1.0 rtol = 1e-10
     @test maximum(abs.(prr.population[win] .- pr3.population[win])) < 1e-3
 
-    # `inplace` is the population of the initially excited segment: 1 at t = 0
+    # `inplace` is the population of the initially excited segment: 1 at t = 0,
+    # and equals total population on a bare Dicke chain even in `:raman`
     @test pr3.inplace[i0] ≈ 1.0 rtol = 1e-10
     @test pr3.inplace[i0] > pr3.population[i0] * 0.5
     @test pr3.inplace[end] < 0.1 && pr3.inplace[end] < pr3.inplace[i0]
+    @test prr.inplace ≈ prr.population rtol = 1e-12
+
+    coll2 = scenarios(; n = 2, mode = m)[2].chain
+    prc = propagator_trace(p, m, coll2, t; basis = :raman)
+    @test prc.inplace[i0] ≈ 1.0 rtol = 1e-10
+    @test all(prc.inplace .<= prc.population .+ 1e-12)
 
     # pulses are overlaps with unit vectors, so they stay below 1
     @test maximum(pr3.left) <= 1 + 1e-12

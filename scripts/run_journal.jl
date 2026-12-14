@@ -12,15 +12,26 @@ using NovelNanofiber
 using Dates
 using Printf
 
-# accepts both `--n 100` and `--n=100`
+# accepts both `--n 100` and `--n=100`; last occurrence wins
 function argval(name, default)
     flag = "--" * name
-    idx = findfirst(==(flag), ARGS)
-    idx === nothing || return ARGS[idx+1]
     prefix = flag * "="
-    matched = filter(a -> startswith(a, prefix), ARGS)
-    isempty(matched) && return default
-    return split(last(matched), "=")[2]
+    val = default
+    i = 1
+    while i <= length(ARGS)
+        a = ARGS[i]
+        if a == flag
+            i < length(ARGS) || error("missing value after $flag")
+            val = ARGS[i + 1]
+            i += 2
+        elseif startswith(a, prefix)
+            val = split(a, "="; limit = 2)[2]
+            i += 1
+        else
+            i += 1
+        end
+    end
+    return val
 end
 
 n = parse(Int, argval("n", "100"))
@@ -41,7 +52,7 @@ dir = joinpath(out_root, stamp * "_n$(n)_$(basis)_$(method)")
 
 mode = guided_mode()
 params = default_params()
-γ = gamma_wg(mode, params.R)
+γ = gamma_wg(mode, params.R; γ = params.γ, λ = params.λ, full_mode = params.full_mode)
 
 @printf("mode: k = %.9f  vg = %.9f  γ_wg = %.6f\n", mode.k, mode.vg, γ)
 @printf("basis: %s   method: %s   window: %s\n", basis, method, window)
@@ -55,7 +66,7 @@ println("journal: ", dir)
 # are printed above, not recorded as if they were parameters
 meta = run_metadata(; seed, n, d = guided_half_wavelength(mode), t, nof, f_max, basis = string(basis),
     extra = ["method" => string(method), "window" => string(window),
-        "fiber_radius" => params.ar, "fiber_index" => params.n0,
+        "fiber_radius" => mode.ar, "fiber_index" => mode.n,
         "chain_radius" => params.R, "gamma" => params.γ, "lambda" => params.λ,
         "full_mode" => params.full_mode, "radiation" => params.radiation,
         "ddi" => params.ddi, "mode_cutoff" => params.L])

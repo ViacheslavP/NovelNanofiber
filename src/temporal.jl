@@ -5,7 +5,7 @@ With the response `ψ(ω)` from [`spectrum`](@ref) the amplitude is
 
     ψ(t) = (1/2π) ∫ dω e^{-iωt} ψ(ω)
 
-which for a single atom gives `ψ(t) = i e^{-iω₀t - γt/2} Θ(t)`: the population
+which for a single atom gives `ψ(t) = i e^{-γt/2} Θ(t)`: the population
 `|ψ(t)|² = e^{-γt}` decays at exactly `γ_wg`, and nothing survives before the
 excitation. The transform carries the `dω/2π` so this holds without a fudge
 factor.
@@ -62,17 +62,42 @@ function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractV
     (dω / (2π)) .* (phase * transpose(ψw))
 end
 
+# basis indices whose excited atom sits inside the initially excited segment:
+# for `:elastic` (`dim == na`) these are `excited_atoms(ch)`; for `:raman`
+# (`dim == na + 2na(na-1)`), Raman states whose excited atom `ni + 1` belongs
+# to that segment are included as well.
+function _excited_segment_states(ch::Chain, dim::Int)
+    na = length(ch)
+    seg = excited_atoms(ch)
+    dim == na && return seg
+    inseg = falses(na)
+    inseg[seg] .= true
+    idx = copy(seg)
+    stride = 2 * (na - 1)
+    for state in (na + 1):dim
+        rel = state - na - 1
+        kk = rel ÷ stride
+        ni = (rel % stride) ÷ 2
+        ni += (ni >= kk ? 1 : 0)
+        inseg[ni + 1] && push!(idx, state)
+    end
+    idx
+end
+
 """
 The observables of a time-domain state `ψ(t)`, `(length(t), dim)`:
 
 * `population` — `Σ|ψ_i(t)|²`, the excitation left in the chain;
 * `initial` — `|⟨ψ₀|ψ(t)⟩|²`, the overlap with the initial state;
-* `inplace` — `Σ_{i∈segment}|ψ_i(t)|²`, the population left in the segment that
-  was excited (1 at `t = 0`), i.e. the paper's "central segment" probability;
+* `inplace` — `Σ_{excited ∈ segment}|ψ(t)|²`, the population left in the segment
+  that was excited (1 at `t = 0`), i.e. the paper's "central segment"
+  probability; in `:raman` this includes Raman states whose excited atom sits in
+  that segment;
 * `left`, `right` — `|⟨L|ψ(t)⟩|²` with the **normalised** counter-propagating
-  states `L = exp(-ikz)/√n`, `R = exp(ikz)/√n`, so both are bounded by 1 and
-  comparable between chain sizes. They are not orthogonal at half a guided
-  wavelength (`L = ±R` there), so `left + right` is not a probability.
+  states `L = exp(-ikz)/√n`, `R = exp(ikz)/√n` (projected onto the elastic
+  subspace), so both are bounded by 1 and comparable between chain sizes. They
+  are not orthogonal at half a guided wavelength (`L = ±R` there), so
+  `left + right` is not a probability.
 """
 function observables(ch::Chain, ψt::AbstractMatrix)
     dim = size(ψt, 2)
@@ -81,25 +106,27 @@ function observables(ch::Chain, ψt::AbstractMatrix)
     right = exp.(im .* ch.k .* ch.z) ./ sqrt(length(ch))
     lfull = vcat(left, zeros(ComplexF64, dim - length(left)))
     rfull = vcat(right, zeros(ComplexF64, dim - length(right)))
+    seg_states = _excited_segment_states(ch, dim)
     (t = nothing,
         population = vec(sum(abs2, ψt; dims = 2)),
         initial = abs2.(ψt * conj(ψ0)),
-        inplace = vec(sum(abs2, ψt[:, excited_atoms(ch)]; dims = 2)),
+        inplace = vec(sum(abs2, ψt[:, seg_states]; dims = 2)),
         left = abs2.(ψt * conj(lfull)),
         right = abs2.(ψt * conj(rfull)))
 end
 
 """
-    temporal_trace(chain, ψ, freqs, t)
+    temporal_trace(chain, ψ, freqs, t; window=:none)
 
 Time-domain observables as a named tuple of vectors over `t`:
 
 * `population` — `Σ|ψ_i(t)|²`, the excitation left in the chain;
 * `initial` — `|⟨ψ₀|ψ(t)⟩|²`, the overlap with the initial state;
-* `inplace` — `Σ_{i∈segment}|ψ_i(t)|²`, the population left in the segment that
-  was excited (1 at `t = 0`), i.e. the paper's "central segment" probability;
-* `left`, `right` — `|⟨L|ψ(t)⟩|²` for the two counter-propagating states
-  `L = exp(-2πi z)`, `R = exp(2πi z)`.
+* `inplace` — `Σ_{excited ∈ segment}|ψ(t)|²`, the population left in the segment
+  that was excited (1 at `t = 0`), i.e. the paper's "central segment"
+  probability;
+* `left`, `right` — `|⟨L|ψ(t)⟩|²` for the normalised counter-propagating states
+  `L = exp(-ikz)/√n`, `R = exp(ikz)/√n`.
 """
 function temporal_trace(ch::Chain, ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector;
     window::Symbol = :none)

@@ -15,7 +15,9 @@ journal/<timestamp>_n<block>_<basis>_<method>/
 
 Derived numbers are not in `meta.toml` on purpose: `k`, `v_g` and `γ_wg` are
 outputs of the geometry recorded there, and a reader cannot tell an output from
-a parameter once both sit in the same file.
+a parameter once both sit in the same file (`spacing` records the lattice input
+`d` passed to `scenarios`, which defaults to `π/k`). `commit` appends `-dirty`
+when the repository has uncommitted changes.
 
 ## Units
 
@@ -30,7 +32,7 @@ the atomic resonance.
 | `t`               | time, in `1/γ`                                                   |
 | `population`      | `Σ_i |ψ_i(t)|²` — excitation left in the whole chain               |
 | `initial_overlap` | `|⟨ψ₀|ψ(t)⟩|²` — overlap with the state that was prepared          |
-| `inplace`         | `Σ_{i∈segment} |ψ_i(t)|²` — population left in the excited segment |
+| `inplace`         | `Σ_{excited∈segment} |ψ(t)|²` — population left in the excited segment (including Raman states excited there) |
 | `left_pulse`      | `|⟨L|ψ(t)⟩|²`, `L = exp(-ikz)/√n` — backward-propagating pulse     |
 | `right_pulse`     | `|⟨R|ψ(t)⟩|²`, `R = exp(ikz)/√n` — forward-propagating pulse       |
 

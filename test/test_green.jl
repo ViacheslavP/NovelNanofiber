@@ -40,8 +40,10 @@
     @test σ_radiation != σ
     @test all(iszero, σ_radiation[1, 1, :, :])
 
-    # a chain built for another wave number is refused, not silently mixed
+    # a chain or params built for another mode is refused, not silently mixed
     @test_throws ArgumentError sigma_blocks(p, m, excited_chain(3, 0.5), 0.0)
+    @test_throws ArgumentError sigma_blocks(default_params(n0 = 1.5), m, ch, 0.0)
+    @test_throws ArgumentError sigma_blocks(default_params(ar = 1.0), m, ch, 0.0)
 
     # a pair at half a guided wavelength is purely absorptive: no level shift
     pair = supermatrix(p, m, excited_chain(2, d; k = m.k), 0.0)

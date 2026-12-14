@@ -34,10 +34,11 @@ jobs:
       - name: Run the calculation
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate()'
-          julia --project=. scripts/run_journal.jl \
-            --n "${{ inputs.n }}" --method "${{ inputs.method }}" \
-            --basis "${{ inputs.basis }}" \
-            --nof "${{ inputs.nof }}" --fmax "${{ inputs.fmax }}"
+          args=(--n "${{ inputs.n }}" --method "${{ inputs.method }}" --basis "${{ inputs.basis }}")
+          if [ "${{ inputs.method }}" = "spectrum" ]; then
+            args+=(--nof "${{ inputs.nof }}" --fmax "${{ inputs.fmax }}")
+          fi
+          julia --project=. scripts/run_journal.jl "${args[@]}"
 
       - uses: actions/upload-artifact@v4
         with:
