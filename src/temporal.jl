@@ -22,14 +22,33 @@ Both come from the jump at `t = 0` and neither goes away with a finer grid — s
 artefact at all.
 """
 
+const WINDOWS = (:none, :tukey, :hann, :gauss)
+
+# spectral window over [-F, F]; smoothing the spectrum is what removes the
+# Gibbs overshoot of the step at t = 0
+function _window(name::Symbol, ω::Float64, F::Float64)
+    name === :none && return 1.0
+    name === :tukey && return abs(ω) <= F / 2 ? 1.0 : 0.5 * (1 + cospi((abs(ω) - F / 2) / (F / 2)))
+    name === :hann && return 0.5 * (1 + cospi(ω / F))
+    name === :gauss && return exp(-2 * (ω / F)^2)
+    throw(ArgumentError("unknown window $name, expected one of $WINDOWS"))
+end
+
 """
-    inverse_fourier(ψ, freqs, t)
+    inverse_fourier(ψ, freqs, t; window=:none)
 
 `ψ(t)` from `ψ(ω)`, `(dim, length(freqs))` to `(length(t), dim)`. The grid has to
 be uniform: the transform is a Riemann sum over it, so a non-uniform grid
 silently misweights the frequencies.
+
+`window` multiplies the spectrum by `:hann`, `:tukey` or `:gauss` over
+`[-f_max, f_max]` before the sum. The step at `t = 0` rings when the spectrum is
+cut off abruptly; a smooth cutoff removes the overshoot (`:hann` and `:gauss`
+take `P_max` from 1.18 to 0.99) at the cost of ~1% of the trace away from the
+jump, and it does not restore the half jump at `t = 0`.
 """
-function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector)
+function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector;
+    window::Symbol = :none)
     size(ψ, 2) == length(freqs) ||
         throw(DimensionMismatch("$(size(ψ, 2)) columns of ψ against $(length(freqs)) frequencies"))
     length(freqs) > 1 || throw(ArgumentError("need at least two frequencies"))
@@ -37,8 +56,10 @@ function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractV
     dω = (freqs[end] - freqs[1]) / (length(freqs) - 1)
     all(isapprox.(steps, dω; rtol = 1e-8, atol = 1e-12)) ||
         throw(ArgumentError("frequency grid must be uniform"))
+    F = max(abs(freqs[1]), abs(freqs[end]))
+    ψw = window === :none ? ψ : ψ .* transpose([_window(window, Float64(ω), F) for ω in freqs])
     phase = exp.(-im .* vec(t) .* transpose(vec(freqs)))
-    (dω / (2π)) .* (phase * transpose(ψ))
+    (dω / (2π)) .* (phase * transpose(ψw))
 end
 
 """
@@ -78,8 +99,9 @@ Time-domain observables as a named tuple of vectors over `t`:
 * `left`, `right` — `|⟨L|ψ(t)⟩|²` for the two counter-propagating states
   `L = exp(-2πi z)`, `R = exp(2πi z)`.
 """
-function temporal_trace(ch::Chain, ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector)
-    merge(observables(ch, inverse_fourier(ψ, freqs, t)), (t = collect(t),))
+function temporal_trace(ch::Chain, ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector;
+    window::Symbol = :none)
+    merge(observables(ch, inverse_fourier(ψ, freqs, t; window = window)), (t = collect(t),))
 end
 
 """

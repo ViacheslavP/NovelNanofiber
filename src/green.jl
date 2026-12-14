@@ -11,7 +11,7 @@ The resolvent is
 
     R(ω) = (ω₀ - ω - i γ_wg/2) I + V(ω),        ψ(ω) = R(ω)⁻¹ ψ₀
 
-with `V[i, j] = σ[i, j][ππ]` for the elastic basis, so the pole of a single
+with `V[i, j] = σ[i, j][σ⁺σ⁺]` for the elastic basis, so the pole of a single
 atom sits at `ω = ω₀ - i γ_wg/2` and its linewidth is `γ_wg`.
 """
 struct GreenParams
@@ -138,13 +138,19 @@ end
 Coupling matrix `V` of the Dyson equation, zero on the diagonal, over one of two
 bases:
 
-* `:elastic` — one state per atom, `|e_i⟩`, `dim = n`. This is the Rayleigh
-  (ππ) channel only, which is what the superradiant mode of the paper develops
-  through.
+* `:elastic` — one state per atom, `|e_i⟩`, `dim = n`. Only the diagonal
+  `σ⁺σ⁺` element of the atomic block couples the atoms.
 * `:raman` — `|e_i⟩` plus the two Raman states `|r_{i,k}⟩` of every atom pair,
-  `dim = n + 2n(n-1) = O(n²)`. Elastic states couple through the ππ block, the
-  Raman channels through πσ⁺ and πσ⁻, so the scattering out of the Rayleigh
+  `dim = n + 2n(n-1) = O(n²)`. The elastic states keep the `σ⁺σ⁺` coupling, the
+  Raman channels add `σ⁺→π` and `σ⁺→σ⁻`, so scattering out of the transport
   channel is included.
+
+The 3×3 block is ordered `[σ⁻, π, σ⁺]` (the order the 2020 sources build it in),
+so its `[3,3]` element is `σ⁺σ⁺`, not ππ. Which channel carries the transport is
+a physics question, not a coding one: the author's reading is that it is `σ→π`,
+with a sign opposite to the mode's azimuthal index by angular-momentum
+conservation, while the code couples through `σ⁺σ⁺`. The two differ, and the
+question is left open here rather than silently decided.
 """
 function supermatrix(p::GreenParams, m::Mode, ch::Chain, ω::Real; basis::Symbol = :elastic)
     k = kernel(p, m, ch)

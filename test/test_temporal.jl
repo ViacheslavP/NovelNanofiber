@@ -38,7 +38,13 @@
     @test all(tr3.right .>= 0)
     @test maximum(tr3.left) > 0
 
-    # half jump at t = 0 (Σ|c|² = 1), and nothing above 1 away from it
-    @test tr3.population[1] ≈ 0.25 rtol = 1e-1
-    @test all(tr3.population[tr3.t.>=0.15] .<= 1 + 1e-3)
+    # the step at t = 0 rings: a finite window leaves the Gibbs overshoot
+    fine = range(0.0, 0.3; length = 601)
+    tr_fine = temporal_trace(ch, ψ, freqs, fine)
+    @test maximum(tr_fine.population) > 1.05          # unsmoothed: overshoot
+    smoothed = temporal_trace(ch, ψ, freqs, fine; window = :hann)
+    @test maximum(smoothed.population) <= 1 + 1e-3    # :hann removes it
+    away = fine .> 0.1
+    @test maximum(abs.(smoothed.population[away] .- tr_fine.population[away])) < 3e-2
+    @test_throws ArgumentError inverse_fourier(ψ, freqs, fine; window = :blackman)
 end

@@ -1,12 +1,12 @@
-date = "2026-12-13T23:53:53Z"
+date = "2026-12-14T00:04:05Z"
 julia = "1.11.9"
 seed = 1
-block_atoms = 5
+block_atoms = 100
 spacing = 0.5
 time_min = -1.0
 time_max = 8.0
 time_points = 2000
-basis = "raman"
+basis = "elastic"
 method = "propagator"
 mode_k = 1.0951842440126969
 mode_vg = 0.7019016374157235

@@ -40,9 +40,10 @@ its blocks are small — at `n = 100` that matrix is 19900×19900.
 
 With `--method propagator` (the default) `population` starts at 1 and decays: the
 transform is done by residues, so there is no artefact at `t = 0`. With
-`--method spectrum` the frequency grid is swept instead, and the trace carries
-the truncation artefact documented in the top-level README: `P(0) = 0.25` and a
-Gibbs spike just after it. The excitation is absent for `t < 0` in both.
+`--method spectrum` the frequency grid is swept instead and the spectrum is
+smoothed with `--window hann` (default) before the transform; that removes the
+Gibbs spike, but `P(0) = 0.25` stays — see the top-level README. The excitation
+is absent for `t < 0` in both.
 
 Old runs are kept as they are. A rerun with a different parameter set gets a new
 directory; `meta.toml` says which is which, so nothing here has to be

@@ -42,17 +42,51 @@ For a chain of atoms with excitation amplitudes `ψ₀` the response at frequenc
 
 Two bases are available:
 
-| `basis`    | states per atom | `dim`          | channels                       |
-|------------|-----------------|----------------|--------------------------------|
-| `:elastic` | one, `|e_i⟩`    | `n`            | Rayleigh (ππ)                  |
-| `:raman`   | `1 + 2(n-1)`    | `n + 2n(n-1)`  | Rayleigh + two Raman (πσ±)     |
+| `basis`    | states per atom | `dim`          | block that couples              |
+|------------|-----------------|----------------|---------------------------------|
+| `:elastic` | one, `|e_i⟩`    | `n`            | `σ⁺σ⁺`                          |
+| `:raman`   | `1 + 2(n-1)`    | `n + 2n(n-1)`  | `σ⁺σ⁺` plus `σ⁺→π`, `σ⁺→σ⁻`     |
 
-`:elastic` is the model the superradiant mode develops through — the paper notes
-that the Raman channel carries a negligible probability — and it is what the
-`journal/…_n100_elastic` run uses. `:raman` adds the two Raman states of every
-atom pair, so scattering out of the Rayleigh channel is included; on 3- and
-5-atom chains it moves the population trace by `≈1e-4` and the decay rate in the
-fourth digit, i.e. it is a correction, not the leading physics.
+`:elastic` is the model the superradiant mode develops through and it is what
+the `journal/…_elastic_propagator` run uses. `:raman` adds the two Raman states
+of every atom pair; on 3- and 5-atom chains it moves the population trace by
+`≈1e-4` and the decay rate in the fourth digit, i.e. it is a correction, not the
+leading physics.
+
+## The physics
+
+**Tripod atoms.** Each atom has three ground sublevels — the Zeeman states
+`m = -1, 0, +1` — and one excited level, and all atoms are prepared in `m = +1`
+(spin along the fiber). The guided mode is HE₁₁ with azimuthal index `m = ±1`,
+so a single mode overlaps several transitions at once and its `e^{iφ}` profile
+is what makes the coupling directional.
+
+**Which transition carries the excitation.** Not ππ. The transport goes through
+a `σ→π` transition, and its sign is opposite to the mode's azimuthal index: the
+total angular momentum has to be conserved, so a mode with `m = +1` drives the
+`Δm = -1` transition. In the 3×3 block, ordered `[σ⁻, π, σ⁺]`, the diagonal the
+2020 code couples the elastic states through is `σ⁺σ⁺` while its comment calls it
+"Rayleigh" — a place where the code and the paper read differently.
+
+**Bragg and superradiance.** With the atoms spaced by a multiple of half the
+guided wavelength every atom emits into the mode in phase, so the collective
+rate grows as `N·γ_1D` while the leakage into free space stays `γ′ < γ`. That is
+why the decay is fast at the start (the projection on the superradiant mode) and
+slow in the tail (the subradiant states, which only leak into free space).
+
+**The chain as a mirror.** The same chain without excitation reflects the guided
+field, but `r(ω) → 1` only inside a narrow window around resonance. Two such
+atomic mirrors around an excited segment form a resonator: the excitation swaps
+between the segments, the population oscillates, and the system maps onto cavity
+QED — an atom in a parabolic mirror, whose reflectivity is frequency-dependent
+and whose photon lifetime does not actually grow, because an atomic mirror is
+not a classical one.
+
+**Breaking the symmetry.** Shifting the spacing at the boundary from `λ/2` to
+`λ/4` kills the global superradiant mode: each segment keeps its own, and what
+is left is the exchange between them. Disorder in the mirrors turns them into
+absorbers instead, and the emission becomes directional — that is the
+one-sided case.
 
 Time domain:
 
@@ -174,19 +208,35 @@ width `≈ 1/f_max`), which is why a wider window narrows the spike without
 lowering it and why `dω` does nothing at all. The `0.25` at `t = 0` is the other
 face of the same discontinuity: the integral picks up half the jump.
 
-The fix is to not integrate over a grid at all. The response is a sum of simple
-poles, so the transform can be done by residues:
+**It is cured by smoothing the spectrum.** Cutting the spectrum at `±f_max` with
+a hard edge is what produces the ringing; multiplying it by a window that goes to
+zero there removes it. Same run, same grid, single atom:
+
+| window   | `P_max` | `P(0.1)` |
+|----------|---------|----------|
+| `:none`  | 1.178   | 0.911    |
+| `:tukey` | 1.153   | 0.901    |
+| `:hann`  | 0.997   | 0.901    |
+| `:gauss` | 0.983   | 0.902    |
+
+The switch is `inverse_fourier(ψ, freqs, t; window = :hann)`, or
+`run_scenario(...; window = :hann)`, or `--window hann` on the journal script.
+`:hann` and `:gauss` remove the overshoot and leave the trace about 1% away from
+the unsmoothed one outside the jump. What smoothing does not do is restore the
+half jump at `t = 0` — that value belongs to the truncation itself.
+
+If the region at `t = 0` matters, the transform can also be done by residues,
+since the response is a sum of simple poles:
 
 ```
 ψ(t) = i e^{-iHt} ψ₀ Θ(t),     H = (ω₀ - i γ_wg/2) I + V(ω₀)
 ```
 
-[`propagator_trace`](@ref) does exactly this — one eigendecomposition, `P(0) = 1`,
-no ringing, and it agrees with the grid route away from `t = 0` to `6e-3` on the
-trace and to the fourth digit on the decay rate. It assumes the coupling at `ω₀`,
-i.e. the Markovian regime; for long arrays where the `ω`-dependence of `V`
-(retardation) matters, the grid route stays the general method, and its
-`t ≲ 0.05` region should be read as the artefact.
+[`propagator_trace`](@ref) does that: one eigendecomposition, `P(0) = 1`, no
+ringing, and it agrees with the grid route away from `t = 0` to `6e-3` on the
+trace and to the fourth digit on the decay rate. It takes the coupling at `ω₀`,
+i.e. the Markovian regime; where the `ω`-dependence of `V` (retardation) matters,
+the grid route stays the general method.
 
 ## Other known artefacts
 
