@@ -44,9 +44,12 @@ method === :spectrum &&
 method === :propagator && @printf("time: %d points on [%g, %g]\n", length(t), first(t), last(t))
 println("journal: ", dir)
 
-meta = run_metadata(; seed, n, d = 0.5, t, nof, f_max, solver = string(basis),
-    extra = ["method" => string(method), "window" => string(window), "mode_k" => mode.k, "mode_vg" => mode.vg,
-        "gamma_wg" => γ, "chain_radius" => params.R, "fiber_radius" => params.ar])
+# only the inputs of the run: k, v_g and gamma_wg come out of (ω, n, a, R) and
+# are printed above, not recorded as if they were parameters
+meta = run_metadata(; seed, n, d = 0.5, t, nof, f_max, basis = string(basis),
+    extra = ["method" => string(method), "window" => string(window),
+        "fiber_radius" => params.ar, "fiber_index" => params.n0,
+        "chain_radius" => params.R, "gamma" => params.γ, "lambda" => params.λ])
 # the frequency grid and the window mean nothing for the residue transform
 method === :propagator && filter!(kv -> first(kv) ∉ ("frequencies", "f_max", "window"), meta)
 

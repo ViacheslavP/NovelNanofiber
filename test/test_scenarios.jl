@@ -49,7 +49,7 @@ end
     end
 
     meta = run_metadata(; seed = 1, n = 4, d = 0.5, t = t, nof = 401, f_max = 50,
-        solver = "elastic")
+        basis = "elastic")
     keys_ = first.(meta)
     @test "seed" in keys_
     @test "julia" in keys_

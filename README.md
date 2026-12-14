@@ -175,10 +175,15 @@ equations had drifted apart.
   `n` atoms starts with total population 1 instead of `1/n`.
 * **The time transform** carries `dω/2π`; without it the output scaled with the
   number of frequency points.
-* **No sympy fallback.** The propagation constant is found by bisection and the
-  group velocity by implicit differentiation of the same characteristic
-  equation, so there is no silent switch to hard-coded constants when sympy is
-  missing.
+* **The mode constants are computed, never carried.** `k` solves the
+  characteristic equation by bisection; `v_g = -(∂F/∂k)/(∂F/∂ω)` comes from
+  forward-mode AD on the same equation — the derivative sympy produced in 2020,
+  without the Python dependency and without the silent fallback to hard-coded
+  `k = 1.0951…, v_g = 0.7019…` when sympy was missing. `γ_wg` follows from the
+  mode. None of the three is an input: they come out of `(ω, n, a, R)` at the
+  start of every run, and `meta.toml` records the geometry that produced them
+  rather than the numbers themselves. The 2020 values survive only as test
+  anchors (`REF_K`, `REF_VG`, `REF_GAMMA_WG`).
 * **The random absorbers are seeded**, so a run is reproducible.
 * **Both bases are selectable.** The 2020 code always built the `n + 2n(n-1)`
   matrix and never read its `SINGLE_RAMAN` flag, so the single-Raman mode it

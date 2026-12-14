@@ -64,7 +64,7 @@ _toml_value(v) = repr(string(v))
 The metadata every journal run records.
 """
 function run_metadata(; seed::Integer, n::Integer, d::Real, t, nof::Integer,
-    f_max::Real, solver::AbstractString, extra::AbstractVector = Pair{String,Any}[])
+    f_max::Real, basis::AbstractString, extra::AbstractVector = Pair{String,Any}[])
     meta = Pair{String,Any}[
         "date" => Dates.format(now(UTC), dateformat"yyyy-mm-ddTHH:MM:SSZ"),
         "julia" => string(VERSION),
@@ -76,7 +76,7 @@ function run_metadata(; seed::Integer, n::Integer, d::Real, t, nof::Integer,
         "time_min" => minimum(t),
         "time_max" => maximum(t),
         "time_points" => length(t),
-        "basis" => solver,
+        "basis" => basis,
     ]
     append!(meta, extra)
     meta

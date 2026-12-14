@@ -17,6 +17,7 @@ lives in `γ_wg/2` and nowhere else, so the two are never counted twice.
 module NovelNanofiber
 
 using Dates
+using ForwardDiff
 using DelimitedFiles
 using LinearAlgebra
 using Printf

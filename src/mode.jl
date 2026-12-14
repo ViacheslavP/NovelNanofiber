@@ -20,7 +20,7 @@ struct Mode
     scale::Float64
 end
 
-function _ceq(k::Float64, ω::Float64, n::Float64, a::Float64)
+function _ceq(k::Real, ω::Real, n::Real, a::Real)
     ha = a * sqrt(abs(n^2 * ω^2 - k^2))
     qa = a * sqrt(abs(k^2 - ω^2))
     kd = (-besselk(0, qa) / 2 - besselk(2, qa) / 2) * qa / besselk(1, qa)
@@ -74,9 +74,11 @@ function guided_mode(ω::Real, n::Real, a::Real)
     V = ω * a * sqrt(n^2 - 1)
     V > 2.405 && throw(ArgumentError("multi-mode regime: V = $V > 2.405"))
     k = _find_k(Float64(ω), Float64(n), Float64(a))
-    h = 1e-6
-    fo = (_ceq(k, ω + h, n, a) - _ceq(k, ω - h, n, a)) / (2h)
-    fk = (_ceq(k + h, ω, n, a) - _ceq(k - h, ω, n, a)) / (2h)
+    # v_g = dω/dk by implicit differentiation of the same characteristic equation,
+    # which is what the 2020 code did with sympy; forward-mode AD gives the exact
+    # derivative without a step size and without a Python dependency
+    fk = ForwardDiff.derivative(x -> _ceq(x, Float64(ω), Float64(n), Float64(a)), k)
+    fo = ForwardDiff.derivative(w -> _ceq(k, w, Float64(n), Float64(a)), Float64(ω))
     vg = -fk / fo
     vg > 0 || throw(ArgumentError("group velocity came out non-positive: $vg"))
     ha = a * sqrt(n^2 * ω^2 - k^2)
