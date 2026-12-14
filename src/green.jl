@@ -44,8 +44,16 @@ const EPS_RATIO = 2π * 6.065 / (384 * 1e6)
 
 dipole(p::GreenParams) = sqrt(p.γ / 4 * p.λ^3)
 
-# spacing that puts neighbouring atoms half a guided wavelength apart
-guided_half_wavelength(m::Mode) = π / m.k
+"""
+    guided_wavelength(mode)
+
+The wavelength of the guided mode, `2π/k`, in `λ̄` — the period of the phase the
+atoms see, not the free-space one.
+"""
+guided_wavelength(m::Mode) = 2π / m.k
+
+# neighbours sit half of it apart, which is the Bragg condition
+guided_half_wavelength(m::Mode) = guided_wavelength(m) / 2
 
 # no conjugation: the vectors arrive already conjugated, as in np.outer
 outerprod(a, b) = a * transpose(b)

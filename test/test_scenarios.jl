@@ -20,6 +20,14 @@
     @test single.z[21] - single.z[20] ≈ d
     @test argmax(abs2.(single.c)) in 1:10
 
+    # every block sits on the lattice of half a guided wavelength
+    for sc in scs
+        gaps = diff(sc.chain.z)
+        intra = gaps[abs.(gaps .- d) .< 1e-9]
+        @test !isempty(intra)
+        @test all(abs.(intra .* m.k .- π) .< 1e-9)   # k*d = π, the Bragg condition
+    end
+
     # the seed fixes the random absorbers, and a different seed moves them
     @test scenarios(; n = 10, seed = 3, mode = m)[5].chain.z == scs[5].chain.z
     @test scenarios(; n = 10, seed = 4, mode = m)[5].chain.z != scs[5].chain.z

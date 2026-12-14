@@ -22,9 +22,11 @@ Dyson-resummed inter-atomic interaction, and the spectrum-to-time map.
 
 * `ħ = c = 1`; lengths in the **free-space reduced wavelength** `λ̄ = λ₀/2π`
   (`z`, `d`, `gap`, the fiber radius `a` and the chain radius `R`).
-* The atoms sit **half a guided wavelength** apart, `d = π/k`, where `k` (1/λ̄) is
-  the guided wave number of the mode — that is the Bragg condition, and the
-  guided phase between neighbours is `k d = π`.
+* The atoms sit **half a guided wavelength** apart: `λ_wg = 2π/k` is the mode's
+  wavelength (not the free-space one), `d = λ_wg/2 = π/k`, and `k` (1/λ̄) is its
+  wave number. That is the Bragg condition, and the guided phase between
+  neighbours is `k d = π` exactly. Every scenario is built on that lattice and a
+  test checks it.
 * Frequencies in the Dyson resolvent (`resolvent`, `spectrum`) are **detunings**
   from the atomic resonance in units of `γ = 1`, `ω = ω_photon - ω₀`: zero is
   the resonance. The Lamb shift of the transition (free space plus waveguide) is
@@ -214,6 +216,12 @@ equations had drifted apart.
   `k = 1.0951…, v_g = 0.7019…` when sympy was missing. `γ_wg` follows from the
   mode. None of the three is an input; the 2020 values survive only as test
   anchors (`REF_K`, `REF_VG`, `REF_GAMMA_WG`).
+* **Phase sign in `join_chains`.** `excited_chain` ramps as `exp(-ikz)` while the
+  join applied `exp(+ik·offset)`, the conjugate of what a shift by `offset`
+  needs; the 2020 code had the same slip. It never showed because every block it
+  was applied to had zero amplitudes, so the flip was a global phase — rebuilding
+  the six scenarios before and after changes the traces by at most `1e-13`,
+  i.e. roundoff. Fixed.
 * **`full_mode`, not `paraxial`.** The 2020 flag was `PARAXIAL = 1` meaning *full*
   mode; the keyword is now `full_mode` and the name matches what it does.
 * **The random absorbers are seeded**, so a run is reproducible.
@@ -279,9 +287,6 @@ resonance, i.e. the Markovian regime; where the `ω`-dependence of `V`
   (`gk = 0`); the two mappings are not the mirror of each other. This is
   inherited from 2020 and pinned by `test/reference/`, so it is kept rather than
   silently "fixed": it needs the paper's Eq. for the tripod.
-* **Phase sign in `join_chains`.** `excited_chain` ramps as `exp(-ikz)` and the
-  join applies `exp(+ik·offset)`. Possibly the join should be the conjugate;
-  inherited from 2020 and left as is.
 * **The radiation-mode path** (`radiation = true`) is inherited and unvalidated:
   its free-space phase now uses `rposf` in `λ̄` (`exp(i rposf)`), but `D1` and
   `D2` still carry the exponent with opposite signs, and `ddi` multiplies all

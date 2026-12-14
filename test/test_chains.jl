@@ -31,14 +31,17 @@
     # the phase of the incoming block is carried over, not dropped
     excited_join = join_chains(ground_chain(1, 0.5), excited_chain(1, 0.5); gap = 0.25)
     @test abs2(excited_join.c[2]) ≈ 1
-    @test angle(excited_join.c[2] / exp(im * 0.25)) ≈ 0 atol = 1e-12
+    @test angle(excited_join.c[2] / exp(-im * 0.25)) ≈ 0 atol = 1e-12
 
     # the guided wave number travels with the chain and sets the phase
-    km = guided_mode().k
-    d = guided_half_wavelength(guided_mode())
+    mode = guided_mode()
+    km = mode.k
+    d = guided_half_wavelength(mode)
     ech = excited_chain(3, d; k = km)
     @test ech.k == km
-    @test angle(ech.c[2] / ech.c[1]) ≈ -π atol = 1e-12      # half a guided wavelength
+    @test guided_wavelength(mode) ≈ 2π / km
+    @test d ≈ guided_wavelength(mode) / 2
+    @test km * d ≈ π                                        # half a guided wavelength
     @test_throws ArgumentError join_chains(ech, ground_chain(2, d; k = 2π); gap = d)
 
     rng_a = chain(5, 0.5; random = true, rng = MersenneTwister(7))

@@ -77,13 +77,18 @@ excited_atoms(ch::Chain) = findall(!iszero, ch.c)
     join_chains(a, b; gap)
 
 Place `b` after `a`, leaving `gap` (λ̄) between the last atom of `a` and the
-first of `b`, and carry the propagation phase `exp(ik * offset)` over to `b`.
+first of `b`, and carry the phase of the shift over to `b`.
+
+The ramp of a chain is `exp(-ikz)`, so shifting a block by `offset` multiplies
+its amplitudes by `exp(-ik·offset)`. The 2020 code used `exp(+ik·offset)` — a
+sign slip that never showed up because every block it was applied to had zero
+amplitudes, making the flip a global phase.
 """
 function join_chains(a::Chain, b::Chain; gap::Real)
     gap >= 0 || throw(ArgumentError("gap must be non-negative"))
     isapprox(a.k, b.k) || throw(ArgumentError("chains were built for different k"))
     offset = gap + (isempty(a.z) ? 0.0 : a.z[end])
     z = vcat(a.z, b.z .+ offset)
-    c = vcat(a.c, exp(im * a.k * offset) .* b.c)
+    c = vcat(a.c, exp(-im * a.k * offset) .* b.c)
     Chain(z, c; k = a.k)
 end
