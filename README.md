@@ -143,6 +143,17 @@ Raman states whose excited atom sits in that segment), and `left` /
 `right` (overlaps with the normalised counter-propagating plane waves, projected
 onto the elastic subspace).
 
+On an NVIDIA GPU machine with `CUDA.jl` installed, pass `backend = CUDABackend()`
+to offload frequency-sweep matrix assembly, batched LU inversion, and Fourier
+transforms to CUDA:
+
+```julia
+using CUDA, NovelNanofiber
+
+tr = run_scenario(params, mode, sc; t = range(-1, 8; length = 2000),
+    nof = 4000, f_max = 400, window = :hann, backend = CUDABackend(batch_size = 64))
+```
+
 ## Architecture
 
 The package is split by single responsibility, with open/closed dispatch seams
@@ -158,8 +169,14 @@ rather than runtime flag chains:
 * `src/green.jl` — `GreenParams` (validated and constructible from a `Mode` via
   `default_params(mode)`), cached frequency-independent `Kernel`, dyadic blocks
   `sigma_blocks`, and `supermatrix`.
+* `src/backends.jl` & `ext/NovelNanofiberCUDAExt.jl` — [`AbstractBackend`](@ref)
+  abstraction (`CPUBackend`, `CUDABackend`). `CUDA` is a weak dependency, so CPU
+  installs and CI carry zero GPU overhead; on an NVIDIA GPU machine, loading
+  `using CUDA` activates a `@cuda` resolvent-batch assembly kernel, batched
+  cuBLAS LU inversion (`getrf_batched!` / `getrs_batched!`) for `:elastic`,
+  cuSOLVER sparse QR for `:raman`, and GPU-accelerated `inverse_fourier`.
 * `src/solvers.jl` — Dyson `resolvent` and frequency-grid `spectrum` sweep
-  reusing a single `Kernel`.
+  reusing a single `Kernel` over any [`AbstractBackend`](@ref).
 * `src/temporal.jl` — `Val`-dispatched spectral windows, `inverse_fourier`,
   `observables`, `temporal_trace`, and residue `propagator_trace`.
 * `src/scenarios.jl` & `src/journal.jl` — the six paper configurations and

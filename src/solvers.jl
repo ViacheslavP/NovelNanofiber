@@ -24,29 +24,22 @@ function resolvent(p::GreenParams, m::Mode, ch::Chain, ω::Real;
 end
 
 """
-    spectrum(p, mode, chain, freqs; basis=:elastic, progress=true)
+    spectrum(p, mode, chain, freqs; basis=:elastic, backend=CPUBackend(), progress=true)
 
 Solve the Dyson equation on the detuning grid `freqs` and return the
 `(dim, length(freqs))` array of `ψ(ω)`. The chain's frequency-independent
-kernel is built once and reused for every frequency.
+kernel is built once and reused for every frequency. Pass `backend = CUDABackend()`
+(after `using CUDA`) to assemble and invert resolvent batches on an NVIDIA GPU.
 """
 function spectrum(p::GreenParams, m::Mode, ch::Chain, freqs::AbstractVector;
-    basis::Union{Symbol, AbstractBasis} = :elastic, progress::Bool = true)
+    basis::Union{Symbol, AbstractBasis} = :elastic,
+    backend::AbstractBackend = CPUBackend(), progress::Bool = true)
     b = resolve_basis(basis)
     dim = basisdim(ch, b)
     ψ0 = initial_state(ch, dim)
     γ = gamma_wg(m, p.R; γ = p.γ, λ = p.λ, full_mode = p.full_mode)
     k = kernel(p, m, ch)
-    out = Matrix{ComplexF64}(undef, dim, length(freqs))
-    nf = length(freqs)
-    for (idx, ω) in enumerate(freqs)
-        V = supermatrix(k, p, m, ω, b)
-        R = V - (ω + im * γ / 2) * I
-        out[:, idx] = R \ ψ0
-        progress && nf > 1 && idx % max(1, nf ÷ 20) == 0 && _tick(idx, nf)
-    end
-    progress && _tick(nf, nf)
-    out
+    solve_spectrum(backend, k, p, m, b, ψ0, γ, freqs; progress = progress)
 end
 
 function _tick(i::Int, n::Int)

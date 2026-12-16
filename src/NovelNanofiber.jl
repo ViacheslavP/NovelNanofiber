@@ -32,6 +32,7 @@ include("chains.jl")
 include("bases.jl")
 include("mode.jl")
 include("green.jl")
+include("backends.jl")
 include("solvers.jl")
 include("temporal.jl")
 include("scenarios.jl")
@@ -46,6 +47,9 @@ export Chain,
     AbstractBasis,
     ElasticBasis,
     RamanBasis,
+    AbstractBackend,
+    CPUBackend,
+    CUDABackend,
     Mode,
     guided_mode,
     gamma_wg,

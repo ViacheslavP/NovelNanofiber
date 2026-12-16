@@ -51,7 +51,7 @@ take `P_max` from 1.18 to 0.99) at the cost of ~1% of the trace away from the
 jump, and it does not restore the half jump at `t = 0`.
 """
 function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector;
-    window::Symbol = :none)
+    window::Symbol = :none, backend::AbstractBackend = CPUBackend())
     size(ψ, 2) == length(freqs) ||
         throw(DimensionMismatch("$(size(ψ, 2)) columns of ψ against $(length(freqs)) frequencies"))
     length(freqs) > 1 || throw(ArgumentError("need at least two frequencies"))
@@ -62,8 +62,7 @@ function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractV
     wval = _window_val(window)
     F = max(abs(freqs[1]), abs(freqs[end]))
     ψw = window === :none ? ψ : ψ .* transpose([_window(wval, Float64(ω), F) for ω in freqs])
-    phase = exp.(-im .* vec(t) .* transpose(vec(freqs)))
-    (dω / (2π)) .* (phase * transpose(ψw))
+    fourier_matmul(backend, t, freqs, ψw, dω)
 end
 
 """
@@ -115,8 +114,9 @@ Time-domain observables as a named tuple of vectors over `t`:
   `L = exp(-ikz)/√n`, `R = exp(ikz)/√n`.
 """
 function temporal_trace(ch::Chain, ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector;
-    window::Symbol = :none)
-    merge(observables(ch, inverse_fourier(ψ, freqs, t; window = window)), (t = collect(t),))
+    window::Symbol = :none, backend::AbstractBackend = CPUBackend())
+    merge(observables(ch, inverse_fourier(ψ, freqs, t; window = window, backend = backend)),
+        (t = collect(t),))
 end
 
 """
