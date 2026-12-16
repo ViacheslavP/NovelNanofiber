@@ -41,6 +41,24 @@ function _elastic_resolvent_batch_kernel!(R_batch, A_guided, V_static, rpos, fre
     return nothing
 end
 
+# Apply LAPACK/cuBLAS row pivots `pivots[1:n, b]` to `B[1:n, 1, b]` in-place on GPU.
+function _apply_pivots_batch_kernel!(B_batch, pivots)
+    b = (blockIdx().x - Int32(1)) * blockDim().x + threadIdx().x
+    nb = size(B_batch, 3)
+    n = size(B_batch, 1)
+    if b <= nb
+        @inbounds for i in 1:n
+            p = Int(pivots[i, b])
+            if p != i
+                tmp = B_batch[i, 1, b]
+                B_batch[i, 1, b] = B_batch[p, 1, b]
+                B_batch[p, 1, b] = tmp
+            end
+        end
+    end
+    return nothing
+end
+
 # Fill phase[j, k] = exp(-im * t[j] * freqs[k]) directly on the GPU.
 function _fourier_phase_kernel!(phase, t, freqs)
     nt = length(t)
@@ -53,22 +71,24 @@ function _fourier_phase_kernel!(phase, t, freqs)
     return nothing
 end
 
-# cuBLAS `getrsBatched` is fastest for small/medium chains (`n <= 64`), while
-# cuSOLVER `lu!`/`ldiv!` avoids cuBLAS 13.x `cublasZgetrsBatched` crashes at
-# larger `n` and excels on large dense matrices.
-const _CUBLAS_BATCHED_MAX_N = 64
-
+# Pure batched cuBLAS solve for all `n`:
+#   1. `getrf_strided_batched!` computes P A = L U for all `nb` systems in one call
+#   2. `_apply_pivots_batch_kernel!` applies row permutations P to B in VRAM
+#   3. Two `trsm_batched!` calls solve L y = P B and U x = y in parallel
+# (Avoids `cublasZgetrsBatched`, which segfaults in cuBLAS 13.4 for n >= 100.)
 function _solve_batch_gpu!(R_batch::CuArray{ComplexF64, 3}, B_batch::CuArray{ComplexF64, 3})
-    n = size(R_batch, 1)
-    if n <= _CUBLAS_BATCHED_MAX_N &&
-       isdefined(CUDA.CUBLAS, :getrf_strided_batched!) &&
-       isdefined(CUDA.CUBLAS, :getrs_strided_batched!)
+    nb = size(R_batch, 3)
+    if isdefined(CUDA.CUBLAS, :getrf_strided_batched!) &&
+       isdefined(CUDA.CUBLAS, :trsm_batched!)
         pivots, info_rf, _ = CUDA.CUBLAS.getrf_strided_batched!(R_batch, true)
         any(!iszero, Array(info_rf)) && error("batched GPU LU factorization failed (singular resolvent)")
-        info_rs, _ = CUDA.CUBLAS.getrs_strided_batched!('N', R_batch, B_batch, pivots)
-        info_rs[] == 0 || error("batched GPU triangular solve failed (info = $(info_rs[]))")
+        @cuda threads = min(nb, 256) blocks = cld(nb, 256) _apply_pivots_batch_kernel!(B_batch, pivots)
+        R_views = [view(R_batch, :, :, b) for b in 1:nb]
+        B_views = [view(B_batch, :, :, b) for b in 1:nb]
+        CUDA.CUBLAS.trsm_batched!('L', 'L', 'N', 'U', one(ComplexF64), R_views, B_views)
+        CUDA.CUBLAS.trsm_batched!('L', 'U', 'N', 'N', one(ComplexF64), R_views, B_views)
     else
-        for b in 1:size(R_batch, 3)
+        for b in 1:nb
             ldiv!(lu!(view(R_batch, :, :, b)), view(B_batch, :, 1, b))
         end
     end

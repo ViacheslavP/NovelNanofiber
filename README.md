@@ -173,8 +173,8 @@ rather than runtime flag chains:
   abstraction (`CPUBackend`, `GPUBackend`). `CUDA` is a weak dependency, so CPU
   installs and CI carry zero GPU overhead; on an NVIDIA GPU machine, loading
   `using CUDA` activates a `@cuda` resolvent-batch assembly kernel, batched
-  cuBLAS LU inversion (`getrf_batched!` / `getrs_batched!`) for `:elastic`,
-  cuSOLVER sparse QR for `:raman`, and GPU-accelerated `inverse_fourier`.
+  cuBLAS LU inversion (`getrf_strided_batched!` + pivot kernel + `trsm_batched!`)
+  for `:elastic`, cuSOLVER sparse QR for `:raman`, and GPU-accelerated `inverse_fourier`.
 * `src/solvers.jl` — Dyson `resolvent` and frequency-grid `spectrum` sweep
   reusing a single `Kernel` over any [`AbstractBackend`](@ref).
 * `src/temporal.jl` — `Val`-dispatched spectral windows, `inverse_fourier`,
