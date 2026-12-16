@@ -39,9 +39,11 @@ function default_params(; γ::Real = 1.0, λ::Real = 1.0, n0::Real = 1.45,
     GreenParams(γ, λ, n0, ar, R === nothing ? 1.5 * ar : R, L, full_mode, radiation, ddi)
 end
 
-# γ/ω of the atomic line: the phase the guided mode picks up over one atom
-const EPS_RATIO = 2π * 6.065 / (384 * 1e6)
+# γ/ω₀ of the Rb-87 D2 line: Γ/2π = 6.065 MHz, ν₀ = ω₀/2π = 384 THz (2π cancels)
+const EPS_RATIO = 6.065 / (384 * 1e6)
 
+# Tripod F_g = 1 → F_e = 0: equal Clebsch–Gordan weight 1/3 on all three ground
+# sublevels, so total vacuum rate γ = 3 × (4/3)|d₀|²/λ̄³ = 4|d₀|²/λ̄³ ⇒ |d₀|² = γλ̄³/4.
 dipole(p::GreenParams) = sqrt(p.γ / 4 * p.λ^3)
 
 """
@@ -84,9 +86,11 @@ function kernel(p::GreenParams, m::Mode, ch::Chain)
     rposf = rpos ./ m.k      # the same distances back in λ̄ (k₀ Δz), for the free-space part
     eye = Matrix{ComplexF64}(I, n, n)
     if p.radiation
-        D1 = p.ddi .* (1 .- im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3) .* exp.(im .* rposf)
-        D1 = D1 .* (1 .- eye)
-        D2 = -p.ddi .* (3 .- 3im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3 .* exp.(im .* rposf))
+        # Retarded free-space dyadic Green's function (e^{-iωt} convention, rposf = k₀|Δz|):
+        # both D1 and D2 carry exp(+i k₀ r) so the 1/r² imaginary singularity cancels and
+        # Im(D1) = Im(D1 + D2) → -2/3 as r → 0 (giving d₀² Im → -(γ/3)/2 per channel).
+        D1 = ((p.ddi .- im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3)) .* exp.(im .* rposf) .* (1 .- eye)
+        D2 = -((3 * p.ddi .- 3im .* rposf .- rposf .^ 2) ./ ((rposf .+ eye) .^ 3)) .* exp.(im .* rposf) .* (1 .- eye)
     else
         D1 = zeros(ComplexF64, n, n)
         D2 = zeros(ComplexF64, n, n)
@@ -200,8 +204,8 @@ function _raman_matrix(σ, na)
                 sr = na + 2 * (na - 1) * (initial - 1) + 2 * (s - 1) + 1
                 ne = s + (s >= initial ? 1 : 0)
                 pushblock!(initial, ne, σ[initial, ne, 3, 3])
-                pushblock!(initial, sr, σ[initial, ne, 3, 2])
-                pushblock!(initial, sr + 1, σ[initial, ne, 3, 1])
+                pushblock!(initial, sr, σ[initial, ne, 3, 1])
+                pushblock!(initial, sr + 1, σ[initial, ne, 3, 2])
             end
         else
             rel = initial - na - 1

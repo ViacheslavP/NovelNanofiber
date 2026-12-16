@@ -30,15 +30,29 @@
     @test Vr[1:3, 1:3] ≈ V
     @test nnz(Vr) > nnz(sparse(V))
     @test nnz(Vr) == REF_RAMAN_NNZ
-    # the whole matrix, against the 2020 code entry by entry
-    @test maximum(abs, Vr - REF_RAMAN_MATRIX) < 1e-11
+    # the whole matrix satisfies reciprocity |V| = |Vᵀ| and matches the 2020 code
+    # entry by entry once the 2020 (sr, sr+1) sublevel swap on rows 1:3 is undone
+    @test abs.(Matrix(Vr)) ≈ abs.(transpose(Matrix(Vr))) atol = 1e-14
+    ref_unswapped = copy(REF_RAMAN_MATRIX)
+    for initial in 1:3, s in 1:2
+        sr = 3 + 2 * 2 * (initial - 1) + 2 * (s - 1) + 1
+        ref_unswapped[initial, sr], ref_unswapped[initial, sr + 1] =
+            REF_RAMAN_MATRIX[initial, sr + 1], REF_RAMAN_MATRIX[initial, sr]
+    end
+    @test maximum(abs, Vr - ref_unswapped) < 1e-11
     @test_throws ArgumentError supermatrix(p, m, excited_chain(1, d; k = m.k), 0.0; basis = :raman)
     @test_throws ArgumentError supermatrix(p, m, ch, 0.0; basis = :tripod)
 
-    # the radiation-modes switch is real, not decorative
+    # the radiation-modes switch is real and satisfies the retarded Dicke limit
     σ_radiation = sigma_blocks(default_params(radiation = true), m, ch, 0.0)
     @test σ_radiation != σ
     @test all(iszero, σ_radiation[1, 1, :, :])
+    @test sigma_blocks(default_params(radiation = true, ddi = 0.0), m, ch, 0.0) != σ
+    k_close = NovelNanofiber.kernel(default_params(radiation = true), m,
+        excited_chain(2, 1e-3; k = m.k))
+    @test imag(k_close.D1[1, 2]) ≈ -2 / 3 rtol = 1e-4
+    @test imag(k_close.D1[1, 2] + k_close.D2[1, 2]) ≈ -2 / 3 rtol = 1e-4
+    @test iszero(k_close.D2[1, 1])
 
     # a chain or params built for another mode is refused, not silently mixed
     @test_throws ArgumentError sigma_blocks(p, m, excited_chain(3, 0.5), 0.0)

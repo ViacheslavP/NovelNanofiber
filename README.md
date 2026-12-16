@@ -225,11 +225,19 @@ equations had drifted apart.
 * **`full_mode`, not `paraxial`.** The 2020 flag was `PARAXIAL = 1` meaning *full*
   mode; the keyword is now `full_mode` and the name matches what it does.
 * **The random absorbers are seeded**, so a run is reproducible.
-* **Both bases are selectable.** The 2020 code defaulted to `super_matrix_small`
-  (`n`) and only `super_matrix_ext` built the single-Raman `n + 2n(n-1)` matrix;
-  its `SINGLE_RAMAN` flag was never read. Now `basis = :elastic` (`n`) and
-  `basis = :raman` (`n + 2n(n-1)`, single-Raman subspace) are explicit, and the
-  Raman matrix is checked entry by entry against the 2020 output.
+* **Both bases are selectable, with consistent Raman sublevel mapping.** The
+  2020 code defaulted to `super_matrix_small` (`n`) and only `super_matrix_ext`
+  built the single-Raman `n + 2n(n-1)` matrix (with its `SINGLE_RAMAN` flag
+  unread, and with the two Raman sublevels `m = -1, 0` swapped between incoming
+  and outgoing transitions). Now `basis = :elastic` (`n`) and `basis = :raman`
+  (`n + 2n(n-1)`, single-Raman subspace) are explicit, reciprocity `|V| = |Vᵀ|`
+  holds, and every entry matches the 2020 snapshot once that swap is undone.
+* **Retarded free-space kernel (`radiation = true`) and `EPS_RATIO`.** Both
+  `D1` and `D2` now carry the retarded factor `exp(+i k₀ r)` in the numerator
+  (canceling the `1/r²` imaginary singularity and giving the exact isotropic
+  Dicke limit `d₀² Im → -(γ/3)/2` per tripod channel), with `ddi` gating only
+  the near-field `1/r³` term. `EPS_RATIO = 6.065 / 384e6` drops the stray `2π`
+  from the 2020 `γ/ω₀` expression.
 * **Dead code removed**: the unused `Fourier`/`efficiency`/`gmode`/`wrap_bypass`
   paths, the `solver='1'/'2'` branches that fell through to `NameError`, and the
   `zpos[0] - zpos[-1] > 1e4` branch that could never be true.
@@ -282,31 +290,20 @@ resonance, i.e. the Markovian regime; where the `ω`-dependence of `V`
 
 ## Open questions
 
-* **Raman in/out mapping.** Transitions *into* the Raman states read the `π`
-  column of the block (`sr`), while transitions *out of* them read the `σ⁻` row
-  (`gk = 0`); the two mappings are not the mirror of each other. This is
-  inherited from 2020 and pinned by `test/reference/`, so it is kept rather than
-  silently "fixed": it needs the paper's Eq. for the tripod.
-* **The radiation-mode path** (`radiation = true`) is inherited and unvalidated:
-  its free-space phase now uses `rposf` in `λ̄` (`exp(i rposf)`), but `D1` and
-  `D2` still carry the exponent with opposite signs, and `ddi` multiplies all
-  three terms of the free-space kernel where the 2020 code gated only the
-  near-field `1/r³` one. Every run here has `radiation = false`, so it never
-  executes; it is kept, not deleted, and needs a reference to be trusted.
-* **Factor of `2π` in `EPS_RATIO`.** `EPS_RATIO = 2π * 6.065 / (384 * 1e6)` is
-  inherited from 2020; for Rb-87 D2 (`Γ/2π = 6.065 MHz`, `ν₀ = 384 THz`) the
-  `2π` would normally cancel.
+* **Phenomenological radiation-mode subtraction** (`radiation = true`). `D1` and
+  `D2` now implement the exact retarded free-space dyadic Green's function, but
+  `_sub_propagator` (hard cutoff at `k·Δz < L = 2π`) is an unvalidated
+  approximation from 2020 and stays off (`radiation = false`) in all shipped runs.
 * **Duplicated random absorber.** `scenarios()` constructs one random `absorber`
   and reuses it twice in `absorb_one_side` and `absorb_env` (matching 2020
   `main.py`), and random chains begin at a random `z[1] > 0` with no minimum
   inter-atomic spacing.
-* **Paper-figure comparison.** The test suite anchors against 2020 code outputs,
-  not yet directly against the published PRA 103, 043716 figures or
-  `master2:data/29.05.20/figures.csv`.
+* **Paper-figure comparison.** The original numerical data are no longer on
+  hand, so quantitative verification against the published figures of
+  PRA 103, 043716 remains open.
 * **Polarisation label (`σ⁺` vs `σ⁻`).** For `F_g = 1, m = +1 → F_e = 0, m_e = 0`
   the elastic transition is `Δm = -1` (`σ⁻`), while `[3,3]` is labelled `σ⁺σ⁺`
-  (identical to `[1,1]` in `:elastic`, potentially relevant to helicity signs in
-  `:raman`).
+  (identical to `[1,1]` in `:elastic`).
 
 ## Other known artefacts
 
