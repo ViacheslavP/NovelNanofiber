@@ -8,7 +8,7 @@ Subtypes of [`AbstractBackend`](@ref) implement:
   Dyson equation over `freqs`;
 * `fourier_matmul(backend, t, freqs, ψw, dω)` — evaluate `(dω/2π) exp(-i t ωᵀ) ψwᵀ`.
 
-Built-in backends are [`CPUBackend`](@ref) (default) and [`CUDABackend`](@ref),
+Built-in backends are [`CPUBackend`](@ref) (default) and [`GPUBackend`](@ref),
 which is activated by the `NovelNanofiberCUDAExt` package extension once
 `using CUDA` is loaded.
 """
@@ -23,7 +23,7 @@ solvers.
 struct CPUBackend <: AbstractBackend end
 
 """
-    CUDABackend(; batch_size=64)
+    GPUBackend(; batch_size=64)
 
 NVIDIA GPU execution backend backed by `CUDA.jl` (loaded on demand via the
 `NovelNanofiberCUDAExt` package extension).
@@ -32,17 +32,19 @@ For `:elastic` frequency sweeps, `batch_size` controls how many frequencies are
 assembled via a CUDA kernel and inverted simultaneously in VRAM via batched
 cuBLAS LU factorization.
 """
-struct CUDABackend <: AbstractBackend
+struct GPUBackend <: AbstractBackend
     batch_size::Int
 
-    function CUDABackend(; batch_size::Int = 64)
+    function GPUBackend(; batch_size::Int = 64)
         batch_size > 0 || throw(ArgumentError("batch_size must be positive"))
         new(batch_size)
     end
 end
 
-const _CUDA_MISSING_MSG =
-    "CUDABackend requires CUDA.jl; install CUDA.jl and run `using CUDA` before passing CUDABackend()"
+_backend_unavailable(b::GPUBackend) =
+    throw(ArgumentError("GPUBackend requires CUDA.jl; install CUDA.jl and run `using CUDA` before passing GPUBackend()"))
+_backend_unavailable(b::AbstractBackend) =
+    throw(ArgumentError("no solver implementation registered for backend $(typeof(b))"))
 
 # Precompute the frequency-independent parts of the `:elastic` resolvent so a
 # frequency sweep (on CPU or in a CUDA kernel) evaluates only a scalar `cis` per
@@ -72,7 +74,7 @@ function _elastic_freq_factors(k::Kernel, p::GreenParams, m::Mode)
 end
 
 solve_linear(::CPUBackend, R, ψ0::AbstractVector) = R \ ψ0
-solve_linear(::CUDABackend, R, ψ0::AbstractVector) = throw(ArgumentError(_CUDA_MISSING_MSG))
+solve_linear(b::AbstractBackend, R, ψ0::AbstractVector) = _backend_unavailable(b)
 
 function solve_spectrum(backend::CPUBackend, k::Kernel, p::GreenParams, m::Mode,
     b::AbstractBasis, ψ0::Vector{ComplexF64}, γ::Float64, freqs::AbstractVector;
@@ -90,10 +92,10 @@ function solve_spectrum(backend::CPUBackend, k::Kernel, p::GreenParams, m::Mode,
     out
 end
 
-function solve_spectrum(::CUDABackend, k::Kernel, p::GreenParams, m::Mode,
+function solve_spectrum(backend::AbstractBackend, k::Kernel, p::GreenParams, m::Mode,
     b::AbstractBasis, ψ0::Vector{ComplexF64}, γ::Float64, freqs::AbstractVector;
     progress::Bool = true)
-    throw(ArgumentError(_CUDA_MISSING_MSG))
+    _backend_unavailable(backend)
 end
 
 function fourier_matmul(::CPUBackend, t::AbstractVector, freqs::AbstractVector,
@@ -102,7 +104,7 @@ function fourier_matmul(::CPUBackend, t::AbstractVector, freqs::AbstractVector,
     (dω / (2π)) .* (phase * transpose(ψw))
 end
 
-function fourier_matmul(::CUDABackend, t::AbstractVector, freqs::AbstractVector,
+function fourier_matmul(backend::AbstractBackend, t::AbstractVector, freqs::AbstractVector,
     ψw::AbstractMatrix, dω::Real)
-    throw(ArgumentError(_CUDA_MISSING_MSG))
+    _backend_unavailable(backend)
 end

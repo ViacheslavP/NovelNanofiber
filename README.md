@@ -143,7 +143,7 @@ Raman states whose excited atom sits in that segment), and `left` /
 `right` (overlaps with the normalised counter-propagating plane waves, projected
 onto the elastic subspace).
 
-On an NVIDIA GPU machine with `CUDA.jl` installed, pass `backend = CUDABackend()`
+On an NVIDIA GPU machine with `CUDA.jl` installed, pass `backend = GPUBackend()`
 to offload frequency-sweep matrix assembly, batched LU inversion, and Fourier
 transforms to CUDA:
 
@@ -151,7 +151,7 @@ transforms to CUDA:
 using CUDA, NovelNanofiber
 
 tr = run_scenario(params, mode, sc; t = range(-1, 8; length = 2000),
-    nof = 4000, f_max = 400, window = :hann, backend = CUDABackend(batch_size = 64))
+    nof = 4000, f_max = 400, window = :hann, backend = GPUBackend(batch_size = 64))
 ```
 
 ## Architecture
@@ -170,7 +170,7 @@ rather than runtime flag chains:
   `default_params(mode)`), cached frequency-independent `Kernel`, dyadic blocks
   `sigma_blocks`, and `supermatrix`.
 * `src/backends.jl` & `ext/NovelNanofiberCUDAExt.jl` — [`AbstractBackend`](@ref)
-  abstraction (`CPUBackend`, `CUDABackend`). `CUDA` is a weak dependency, so CPU
+  abstraction (`CPUBackend`, `GPUBackend`). `CUDA` is a weak dependency, so CPU
   installs and CI carry zero GPU overhead; on an NVIDIA GPU machine, loading
   `using CUDA` activates a `@cuda` resolvent-batch assembly kernel, batched
   cuBLAS LU inversion (`getrf_batched!` / `getrs_batched!`) for `:elastic`,

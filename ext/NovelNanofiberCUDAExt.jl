@@ -5,8 +5,8 @@ using LinearAlgebra
 using SparseArrays
 using NovelNanofiber
 using NovelNanofiber: AbstractBasis,
-    CUDABackend,
     ElasticBasis,
+    GPUBackend,
     GreenParams,
     Kernel,
     Mode,
@@ -70,7 +70,7 @@ function _solve_batch_gpu!(R_batch::CuArray{ComplexF64, 3}, B_batch::CuArray{Com
     B_batch
 end
 
-function NovelNanofiber.solve_linear(::CUDABackend, R::AbstractMatrix, ψ0::AbstractVector)
+function NovelNanofiber.solve_linear(::GPUBackend, R::AbstractMatrix, ψ0::AbstractVector)
     _ensure_cuda()
     d_ψ0 = CuVector{ComplexF64}(ψ0)
     if R isa SparseMatrixCSC
@@ -83,7 +83,7 @@ function NovelNanofiber.solve_linear(::CUDABackend, R::AbstractMatrix, ψ0::Abst
     Array(ldiv!(lu!(d_R), copy(d_ψ0)))
 end
 
-function NovelNanofiber.solve_spectrum(backend::CUDABackend, k::Kernel, p::GreenParams, m::Mode,
+function NovelNanofiber.solve_spectrum(backend::GPUBackend, k::Kernel, p::GreenParams, m::Mode,
     ::ElasticBasis, ψ0::Vector{ComplexF64}, γ::Float64, freqs::AbstractVector;
     progress::Bool = true)
     _ensure_cuda()
@@ -127,7 +127,7 @@ function NovelNanofiber.solve_spectrum(backend::CUDABackend, k::Kernel, p::Green
     out
 end
 
-function NovelNanofiber.solve_spectrum(backend::CUDABackend, k::Kernel, p::GreenParams, m::Mode,
+function NovelNanofiber.solve_spectrum(backend::GPUBackend, k::Kernel, p::GreenParams, m::Mode,
     b::AbstractBasis, ψ0::Vector{ComplexF64}, γ::Float64, freqs::AbstractVector;
     progress::Bool = true)
     _ensure_cuda()
@@ -144,7 +144,7 @@ function NovelNanofiber.solve_spectrum(backend::CUDABackend, k::Kernel, p::Green
     out
 end
 
-function NovelNanofiber.fourier_matmul(::CUDABackend, t::AbstractVector, freqs::AbstractVector,
+function NovelNanofiber.fourier_matmul(::GPUBackend, t::AbstractVector, freqs::AbstractVector,
     ψw::AbstractMatrix, dω::Real)
     _ensure_cuda()
     nt = length(t)

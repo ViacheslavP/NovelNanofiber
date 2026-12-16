@@ -19,19 +19,19 @@ end
     p = default_params(m)
     ch = excited_chain(4, d; k = m.k)
 
-    # CUDABackend validation and clean error when CUDA.jl is not loaded
-    @test CUDABackend().batch_size == 64
-    @test CUDABackend(batch_size = 16).batch_size == 16
-    @test_throws ArgumentError CUDABackend(batch_size = 0)
-    @test_throws ArgumentError CUDABackend(batch_size = -4)
+    # GPUBackend validation and clean error when CUDA.jl is not loaded
+    @test GPUBackend().batch_size == 64
+    @test GPUBackend(batch_size = 16).batch_size == 16
+    @test_throws ArgumentError GPUBackend(batch_size = 0)
+    @test_throws ArgumentError GPUBackend(batch_size = -4)
 
     freqs = range(-10, 10; length = 21)
     t = range(0, 2; length = 11)
     ψ = spectrum(p, m, ch, freqs; progress = false)
-    @test_throws ArgumentError spectrum(p, m, ch, freqs; backend = CUDABackend(), progress = false)
-    @test_throws ArgumentError inverse_fourier(ψ, freqs, t; backend = CUDABackend())
-    @test_throws ArgumentError temporal_trace(ch, ψ, freqs, t; backend = CUDABackend())
-    @test_throws ArgumentError NovelNanofiber.solve_linear(CUDABackend(),
+    @test_throws ArgumentError spectrum(p, m, ch, freqs; backend = GPUBackend(), progress = false)
+    @test_throws ArgumentError inverse_fourier(ψ, freqs, t; backend = GPUBackend())
+    @test_throws ArgumentError temporal_trace(ch, ψ, freqs, t; backend = GPUBackend())
+    @test_throws ArgumentError NovelNanofiber.solve_linear(GPUBackend(),
         resolvent(p, m, ch, 0.0), ch.c)
 
     # Open/Closed custom AbstractBackend dispatch seam

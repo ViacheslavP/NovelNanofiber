@@ -28,7 +28,7 @@ end
 
 Solve the Dyson equation on the detuning grid `freqs` and return the
 `(dim, length(freqs))` array of `ψ(ω)`. The chain's frequency-independent
-kernel is built once and reused for every frequency. Pass `backend = CUDABackend()`
+kernel is built once and reused for every frequency. Pass `backend = GPUBackend()`
 (after `using CUDA`) to assemble and invert resolvent batches on an NVIDIA GPU.
 """
 function spectrum(p::GreenParams, m::Mode, ch::Chain, freqs::AbstractVector;
