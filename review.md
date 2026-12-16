@@ -24,18 +24,19 @@ cross-checked against the 2020 Python sources on branch `master2`.
 - **Journal script, git commit provenance, and workflow**: `_git_commit()` ([src/journal.jl](src/journal.jl#L57-L65)) runs relative to the repo root and appends `-dirty` on uncommitted changes; `argval` ([scripts/run_journal.jl](scripts/run_journal.jl#L15-L34)) handles `--key value` and `--key=value` consistently (last wins, preserves `=`, errors on missing value); `scripts/run_journal.jl` forwards `γ, λ, full_mode` to `gamma_wg` and logs `mode.ar`/`mode.n`; `.github/workflows/journal.yml` only passes `--nof`/`--fmax` when `method == "spectrum"`.
 - **Terminology & unit distinctions**: [README.md](README.md) now distinguishes optical carrier `ω` in `guided_mode` from detuning `ω` in `resolvent`/`spectrum`, and calls `n + 2n(n-1)` the single-Raman subspace rather than "all Raman states".
 
-### Resolved in the physics follow-up
-- **Retarded free-space `D1`/`D2` kernel**: moved `exp.(im .* rposf)` to the numerator of `D2`, zeroed the diagonal of `D2`, and gated only the near-field `1/r³` term with `p.ddi` ([src/green.jl](src/green.jl#L79-L83)). Both `D1` and `D1 + D2` now satisfy the exact isotropic retarded Dicke limit `Im → -2/3` (`d₀² Im → -(γ/3)/2` per tripod channel).
-- **Tripod Clebsch–Gordan units & Raman in/out sublevel swap**: verified from first principles (`F_g = 1 → F_e = 0` has equal `1/3` weight on all three ground sublevels, giving `|d₀|² = γλ̄³/4`) and fixed the swapped `(sr, sr+1)` incoming Raman transitions in `_raman_matrix` ([src/green.jl](src/green.jl#L194-L199)), restoring exact reciprocity `|V| = |Vᵀ|` while still testing against the untouched 2020 reference [test/reference/raman_supermatrix_n3.txt](test/reference/raman_supermatrix_n3.txt).
-- **Factor of `2π` in `EPS_RATIO`**: fixed to `6.065 / (384 * 1e6)` ([src/green.jl](src/green.jl#L43)) since `2π` cancels between `Γ/2π` and `ω₀/2π`.
+### Resolved in `9ddb5b3`–`f58c912`
+- **Phase sign in `join_chains`**: fixed to `exp(-ik·offset)` (`9ddb5b3`), matching `excited_chain`'s `exp(-ikz)` ramp.
+- **Retarded free-space `D1`/`D2` kernel**: moved `exp.(im .* rposf)` to the numerator of `D2`, zeroed the diagonal of `D2`, and gated only the near-field `1/r³` term with `p.ddi` ([src/green.jl](src/green.jl#L95-L105)). Both `D1` and `D1 + D2` now satisfy the exact isotropic retarded Dicke limit `Im → -2/3` (`d₀² Im → -(γ/3)/2` per tripod channel).
+- **Tripod Clebsch–Gordan units & Raman in/out sublevel swap**: verified from first principles (`F_g = 1 → F_e = 0` has equal `1/3` weight on all three ground sublevels, giving `|d₀|² = γλ̄³/4`) and fixed the swapped `(sr, sr+1)` incoming Raman transitions in [src/bases.jl](src/bases.jl#L101-L108), restoring exact reciprocity `|V| = |Vᵀ|` while still testing against the untouched 2020 reference [test/reference/raman_supermatrix_n3.txt](test/reference/raman_supermatrix_n3.txt).
+- **Factor of `2π` in `EPS_RATIO`**: fixed to `6.065 / (384 * 1e6)` ([src/green.jl](src/green.jl#L67)) since `2π` cancels between `Γ/2π` and `ω₀/2π`.
 - **Elastic projection of `left_pulse`/`right_pulse`**: confirmed intentional by the author (Raman signal was negligible and omitted from pulse plots).
+- **SOLID architecture & pure-Julia CUDA extension**: extracted [src/bases.jl](src/bases.jl) (`AbstractBasis`), [src/backends.jl](src/backends.jl) (`AbstractBackend`, `CPUBackend`, `GPUBackend`), and [ext/NovelNanofiberCUDAExt.jl](ext/NovelNanofiberCUDAExt.jl) (replacing the original `.cu` kernels with pure-Julia `@cuda` + batched cuBLAS/cuSOLVER, verified on RTX 4080 to `≤ 10⁻¹⁵`).
 
 ---
 
 ## Remaining Open Questions
 
-1. **Phase sign in `join_chains`**: `excited_chain` uses `exp(-ikz)` while `join_chains` applies `exp(+ik·offset)` ([src/chains.jl](src/chains.jl#L56,L87)). Inherited from 2020 and pinned by [test/test_chains.jl](test/test_chains.jl#L31-L33); unobservable global phase for a single excited block.
-2. **Phenomenological radiation-mode subtraction**: `_sub_propagator` (`k·Δz < L = 2π`) in [src/green.jl](src/green.jl#L105-L106) remains unvalidated and off by default (`radiation = false`).
-3. **Duplicated random absorber & random chain geometry**: [src/scenarios.jl](src/scenarios.jl#L33,L43,L45) reuses a single random `absorber` twice in `absorb_one_side` and `absorb_env`, and random chains start at random `z[1] > 0` with no minimum inter-atomic separation.
-4. **Comparison against PRA 103, 043716 figures**: original numerical data are no longer available, so direct comparison against the published figures remains open.
-5. **Polarisation label (`σ⁺` vs `σ⁻`)**: for `F_g = 1, m = +1 → F_e = 0, m_e = 0`, the elastic transition is `Δm = -1` (`σ⁻`), whereas `[3,3]` is labelled `σ⁺σ⁺` (numerically identical to `[1,1]` in `:elastic`).
+1. **Phenomenological radiation-mode subtraction**: `_sub_propagator` (`k·Δz < L = 2π`) in [src/green.jl](src/green.jl#L139-L140) remains unvalidated and off by default (`radiation = false`).
+2. **Duplicated random absorber & random chain geometry**: [src/scenarios.jl](src/scenarios.jl#L33,L43,L45) reuses a single random `absorber` twice in `absorb_one_side` and `absorb_env`, and random chains start at random `z[1] > 0` with no minimum inter-atomic separation.
+3. **Comparison against PRA 103, 043716 figures**: original numerical data are no longer available, so direct comparison against the published figures remains open.
+4. **Polarisation label (`σ⁺` vs `σ⁻`)**: for `F_g = 1, m = +1 → F_e = 0, m_e = 0`, the elastic transition is `Δm = -1` (`σ⁻`), whereas `[3,3]` is labelled `σ⁺σ⁺` (numerically identical to `[1,1]` in `:elastic`).

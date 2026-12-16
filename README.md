@@ -1,6 +1,6 @@
 # NovelNanofiber
 
-[![CI](https://github.com/ViacheslavP/NovelNanofiber/actions/workflows/ci.yml/badge.svg?branch=julia-rewrite)](https://github.com/ViacheslavP/NovelNanofiber/actions/workflows/ci.yml)
+[![CI](https://github.com/ViacheslavP/NovelNanofiber/actions/workflows/ci.yml/badge.svg)](https://github.com/ViacheslavP/NovelNanofiber/actions/workflows/ci.yml)
 
 **Partially restored code for** [*Single collective excitation of an atomic array
 trapped along a waveguide: a study of cooperative emission for different atomic
