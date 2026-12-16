@@ -53,8 +53,16 @@ function _fourier_phase_kernel!(phase, t, freqs)
     return nothing
 end
 
+# cuBLAS `getrsBatched` is fastest for small/medium chains (`n <= 64`), while
+# cuSOLVER `lu!`/`ldiv!` avoids cuBLAS 13.x `cublasZgetrsBatched` crashes at
+# larger `n` and excels on large dense matrices.
+const _CUBLAS_BATCHED_MAX_N = 64
+
 function _solve_batch_gpu!(R_batch::CuArray{ComplexF64, 3}, B_batch::CuArray{ComplexF64, 3})
-    if isdefined(CUDA.CUBLAS, :getrf_strided_batched!) && isdefined(CUDA.CUBLAS, :getrs_strided_batched!)
+    n = size(R_batch, 1)
+    if n <= _CUBLAS_BATCHED_MAX_N &&
+       isdefined(CUDA.CUBLAS, :getrf_strided_batched!) &&
+       isdefined(CUDA.CUBLAS, :getrs_strided_batched!)
         pivots, info_rf, _ = CUDA.CUBLAS.getrf_strided_batched!(R_batch, true)
         any(!iszero, Array(info_rf)) && error("batched GPU LU factorization failed (singular resolvent)")
         info_rs, _ = CUDA.CUBLAS.getrs_strided_batched!('N', R_batch, B_batch, pivots)

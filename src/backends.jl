@@ -74,7 +74,7 @@ function _elastic_freq_factors(k::Kernel, p::GreenParams, m::Mode)
 end
 
 solve_linear(::CPUBackend, R, ψ0::AbstractVector) = R \ ψ0
-solve_linear(b::AbstractBackend, R, ψ0::AbstractVector) = _backend_unavailable(b)
+solve_linear(b::AbstractBackend, R, ψ0) = _backend_unavailable(b)
 
 function solve_spectrum(backend::CPUBackend, k::Kernel, p::GreenParams, m::Mode,
     b::AbstractBasis, ψ0::Vector{ComplexF64}, γ::Float64, freqs::AbstractVector;
@@ -92,11 +92,8 @@ function solve_spectrum(backend::CPUBackend, k::Kernel, p::GreenParams, m::Mode,
     out
 end
 
-function solve_spectrum(backend::AbstractBackend, k::Kernel, p::GreenParams, m::Mode,
-    b::AbstractBasis, ψ0::Vector{ComplexF64}, γ::Float64, freqs::AbstractVector;
-    progress::Bool = true)
+solve_spectrum(backend::AbstractBackend, k, p, m, b, ψ0, γ, freqs; progress::Bool = true) =
     _backend_unavailable(backend)
-end
 
 function fourier_matmul(::CPUBackend, t::AbstractVector, freqs::AbstractVector,
     ψw::AbstractMatrix, dω::Real)
@@ -104,7 +101,5 @@ function fourier_matmul(::CPUBackend, t::AbstractVector, freqs::AbstractVector,
     (dω / (2π)) .* (phase * transpose(ψw))
 end
 
-function fourier_matmul(backend::AbstractBackend, t::AbstractVector, freqs::AbstractVector,
-    ψw::AbstractMatrix, dω::Real)
+fourier_matmul(backend::AbstractBackend, t, freqs, ψw, dω) =
     _backend_unavailable(backend)
-end
