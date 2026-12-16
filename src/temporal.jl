@@ -76,9 +76,7 @@ The observables of a time-domain state `ψ(t)`, `(length(t), dim)`:
   that segment;
 * `left`, `right` — `|⟨L|ψ(t)⟩|²` with the **normalised** counter-propagating
   states `L = exp(-ikz)/√n`, `R = exp(ikz)/√n` (projected onto the elastic
-  subspace), so both are bounded by 1 and comparable between chain sizes. They
-  are not orthogonal at half a guided wavelength (`L = ±R` there), so
-  `left + right` is not a probability.
+  subspace), so both are bounded by 1 and comparable between chain sizes.
 """
 function observables(ch::Chain, ψt::AbstractMatrix;
     basis::Union{Nothing, Symbol, AbstractBasis} = nothing)

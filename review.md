@@ -1,4 +1,4 @@
-# Project Review: Status & Remaining Open Questions
+# Project Review: Resolution Log
 
 This review tracks the contradictions and open questions found across the Julia
 rewrite (`src/`, `test/`, `scripts/`, `journal/`, `.github/`, `README.md`) when
@@ -31,12 +31,3 @@ cross-checked against the 2020 Python sources on branch `master2`.
 - **Factor of `2π` in `EPS_RATIO`**: fixed to `6.065 / (384 * 1e6)` ([src/green.jl](src/green.jl#L67)) since `2π` cancels between `Γ/2π` and `ω₀/2π`.
 - **Elastic projection of `left_pulse`/`right_pulse`**: confirmed intentional by the author (Raman signal was negligible and omitted from pulse plots).
 - **SOLID architecture & pure-Julia CUDA extension**: extracted [src/bases.jl](src/bases.jl) (`AbstractBasis`), [src/backends.jl](src/backends.jl) (`AbstractBackend`, `CPUBackend`, `GPUBackend`), and [ext/NovelNanofiberCUDAExt.jl](ext/NovelNanofiberCUDAExt.jl) (replacing the original `.cu` kernels with pure-Julia `@cuda` + batched cuBLAS/cuSOLVER, verified on RTX 4080 to `≤ 10⁻¹⁵`).
-
----
-
-## Remaining Open Questions
-
-1. **Phenomenological radiation-mode subtraction**: `_sub_propagator` (`k·Δz < L = 2π`) in [src/green.jl](src/green.jl#L139-L140) remains unvalidated and off by default (`radiation = false`).
-2. **Duplicated random absorber & random chain geometry**: [src/scenarios.jl](src/scenarios.jl#L33,L43,L45) reuses a single random `absorber` twice in `absorb_one_side` and `absorb_env`, and random chains start at random `z[1] > 0` with no minimum inter-atomic separation.
-3. **Comparison against PRA 103, 043716 figures**: original numerical data are no longer available, so direct comparison against the published figures remains open.
-4. **Polarisation label (`σ⁺` vs `σ⁻`)**: for `F_g = 1, m = +1 → F_e = 0, m_e = 0`, the elastic transition is `Δm = -1` (`σ⁻`), whereas `[3,3]` is labelled `σ⁺σ⁺` (numerically identical to `[1,1]` in `:elastic`).

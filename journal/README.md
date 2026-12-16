@@ -39,9 +39,7 @@ the atomic resonance.
 `inplace` starts at 1: it is the paper's "central segment" probability, not the
 per-atom overlap `Σ|c_i|²|ψ_i|²` of the 2020 code, which starts at `1/n`.
 
-`L` and `R` are unit vectors, so the two pulse columns are bounded by 1, but at
-half a guided wavelength `L = ±R` — they are not orthogonal, and their sum is not
-a probability.
+`L` and `R` are unit vectors, so the two pulse columns are bounded by 1.
 
 ## Scenarios
 

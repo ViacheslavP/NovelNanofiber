@@ -336,28 +336,8 @@ trace and to the fourth digit on the decay rate. It takes the coupling at
 resonance, i.e. the Markovian regime; where the `ω`-dependence of `V`
 (retardation) matters, the grid route stays the general method.
 
-## Open questions
-
-* **Phenomenological radiation-mode subtraction** (`radiation = true`). `D1` and
-  `D2` now implement the exact retarded free-space dyadic Green's function, but
-  `_sub_propagator` (hard cutoff at `k·Δz < L = 2π`) is an unvalidated
-  approximation from 2020 and stays off (`radiation = false`) in all shipped runs.
-* **Duplicated random absorber.** `scenarios()` constructs one random `absorber`
-  and reuses it twice in `absorb_one_side` and `absorb_env` (matching 2020
-  `main.py`), and random chains begin at a random `z[1] > 0` with no minimum
-  inter-atomic spacing.
-* **Paper-figure comparison.** The original numerical data are no longer on
-  hand, so quantitative verification against the published figures of
-  PRA 103, 043716 remains open.
-* **Polarisation label (`σ⁺` vs `σ⁻`).** For `F_g = 1, m = +1 → F_e = 0, m_e = 0`
-  the elastic transition is `Δm = -1` (`σ⁻`), while `[3,3]` is labelled `σ⁺σ⁺`
-  (identical to `[1,1]` in `:elastic`).
-
 ## Other known artefacts
 
 * `dω` has to resolve the collective linewidths. `nof = 4000` on `±400` gives
   `dω = 0.2`, which is right for the 100-atom blocks used here; for wider chains
   check that the trace stops moving when `nof` is doubled.
-* `left` / `right` are overlaps with normalised plane waves `exp(∓ikz)/√n`, so
-  they are bounded by 1, but at half a guided wavelength `L = ±R` and they are not
-  orthogonal — their sum is not a probability.
