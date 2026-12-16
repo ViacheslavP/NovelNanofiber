@@ -1,0 +1,16 @@
+# Artifacts
+.idea/
+__pycache__/
+*.pyc
+*.jl.cov
+*.jl.*.cov
+*.cov
+/julia/
+/journal/tmp/
+Manifest.toml
+
+# journal traces are regenerated, not committed
+*.csv
+*.swp
+*.swo
+*~

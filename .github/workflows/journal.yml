@@ -1,0 +1,47 @@
+name: Journal
+
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: atoms per block
+        default: "100"
+      method:
+        description: propagator (residues, default) or spectrum (frequency sweep)
+        default: "propagator"
+      nof:
+        description: frequency points — only used by method=spectrum
+        default: "4000"
+      fmax:
+        description: half-width of the frequency window — only method=spectrum
+        default: "400"
+      basis:
+        description: elastic (n states) or raman (n + 2n(n-1))
+        default: "elastic"
+
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.11"
+
+      - uses: julia-actions/cache@v2
+
+      - name: Run the calculation
+        run: |
+          julia --project=. -e 'using Pkg; Pkg.instantiate()'
+          args=(--n "${{ inputs.n }}" --method "${{ inputs.method }}" --basis "${{ inputs.basis }}")
+          if [ "${{ inputs.method }}" = "spectrum" ]; then
+            args+=(--nof "${{ inputs.nof }}" --fmax "${{ inputs.fmax }}")
+          fi
+          julia --project=. scripts/run_journal.jl "${args[@]}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: journal
+          path: journal/
+          if-no-files-found: error

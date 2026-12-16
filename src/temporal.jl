@@ -1,0 +1,154 @@
+"""
+Spectrum to time: the one-sided inverse Fourier transform of the response.
+
+With the response `ψ(ω)` from [`spectrum`](@ref) the amplitude is
+
+    ψ(t) = (1/2π) ∫ dω e^{-iωt} ψ(ω)
+
+which for a single atom gives `ψ(t) = i e^{-γt/2} Θ(t)`: the population
+`|ψ(t)|² = e^{-γt}` decays at exactly `γ_wg`, and nothing survives before the
+excitation. The transform carries the `dω/2π` so this holds without a fudge
+factor.
+
+Two consequences of the finite window, both visible in the output:
+
+* the step at `t = 0` is only half captured, `|ψ(0)|² = 1/4`;
+* it also rings: on a 100-atom chain the truncation pushes a single point at
+  `t ≈ 0.01` about 13% above 1, and by `t = 0.1` the trace is physical again,
+  so populations with `t ≲ 0.05` are an artefact of the window.
+
+Both come from the jump at `t = 0` and neither goes away with a finer grid — see
+[`propagator_trace`](@ref), which does the transform by residues and has no
+artefact at all.
+"""
+
+const WINDOWS = (:none, :tukey, :hann, :gauss)
+
+# spectral window over [-F, F]; smoothing the spectrum is what removes the
+# Gibbs overshoot of the step at t = 0
+_window(::Val{:none}, ω::Float64, F::Float64) = 1.0
+_window(::Val{:tukey}, ω::Float64, F::Float64) =
+    abs(ω) <= F / 2 ? 1.0 : 0.5 * (1 + cospi((abs(ω) - F / 2) / (F / 2)))
+_window(::Val{:hann}, ω::Float64, F::Float64) = 0.5 * (1 + cospi(ω / F))
+_window(::Val{:gauss}, ω::Float64, F::Float64) = exp(-2 * (ω / F)^2)
+
+function _window_val(name::Symbol)
+    name in WINDOWS || throw(ArgumentError("unknown window $name, expected one of $WINDOWS"))
+    Val(name)
+end
+
+"""
+    inverse_fourier(ψ, freqs, t; window=:none)
+
+`ψ(t)` from `ψ(ω)`, `(dim, length(freqs))` to `(length(t), dim)`. The grid has to
+be uniform: the transform is a Riemann sum over it, so a non-uniform grid
+silently misweights the frequencies.
+
+`window` multiplies the spectrum by `:hann`, `:tukey` or `:gauss` over
+`[-f_max, f_max]` before the sum. The step at `t = 0` rings when the spectrum is
+cut off abruptly; a smooth cutoff removes the overshoot (`:hann` and `:gauss`
+take `P_max` from 1.18 to 0.99) at the cost of ~1% of the trace away from the
+jump, and it does not restore the half jump at `t = 0`.
+"""
+function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector;
+    window::Symbol = :none, backend::AbstractBackend = CPUBackend())
+    size(ψ, 2) == length(freqs) ||
+        throw(DimensionMismatch("$(size(ψ, 2)) columns of ψ against $(length(freqs)) frequencies"))
+    length(freqs) > 1 || throw(ArgumentError("need at least two frequencies"))
+    steps = diff(freqs)
+    dω = (freqs[end] - freqs[1]) / (length(freqs) - 1)
+    all(isapprox.(steps, dω; rtol = 1e-8, atol = 1e-12)) ||
+        throw(ArgumentError("frequency grid must be uniform"))
+    wval = _window_val(window)
+    F = max(abs(freqs[1]), abs(freqs[end]))
+    ψw = window === :none ? ψ : ψ .* transpose([_window(wval, Float64(ω), F) for ω in freqs])
+    fourier_matmul(backend, t, freqs, ψw, dω)
+end
+
+"""
+The observables of a time-domain state `ψ(t)`, `(length(t), dim)`:
+
+* `population` — `Σ|ψ_i(t)|²`, the excitation left in the chain;
+* `initial` — `|⟨ψ₀|ψ(t)⟩|²`, the overlap with the initial state;
+* `inplace` — `Σ_{excited ∈ segment}|ψ(t)|²`, the population left in the segment
+  that was excited (1 at `t = 0`), i.e. the paper's "central segment"
+  probability; in `:raman` this includes Raman states whose excited atom sits in
+  that segment;
+* `left`, `right` — `|⟨L|ψ(t)⟩|²` with the **normalised** counter-propagating
+  states `L = exp(-ikz)/√n`, `R = exp(ikz)/√n` (projected onto the elastic
+  subspace), so both are bounded by 1 and comparable between chain sizes.
+"""
+function observables(ch::Chain, ψt::AbstractMatrix;
+    basis::Union{Nothing, Symbol, AbstractBasis} = nothing)
+    dim = size(ψt, 2)
+    b = basis === nothing ? _infer_basis(ch, dim) : resolve_basis(basis)
+    dim == basisdim(ch, b) ||
+        throw(DimensionMismatch("state dimension $dim does not match basis $(typeof(b)) ($(basisdim(ch, b)))"))
+    ψ0 = initial_state(ch, dim)
+    left = exp.(-im .* ch.k .* ch.z) ./ sqrt(length(ch))
+    right = exp.(im .* ch.k .* ch.z) ./ sqrt(length(ch))
+    lfull = vcat(left, zeros(ComplexF64, dim - length(left)))
+    rfull = vcat(right, zeros(ComplexF64, dim - length(right)))
+    seg_states = excited_segment_states(ch, b)
+    (t = nothing,
+        population = vec(sum(abs2, ψt; dims = 2)),
+        initial = abs2.(ψt * conj(ψ0)),
+        inplace = vec(sum(abs2, ψt[:, seg_states]; dims = 2)),
+        left = abs2.(ψt * conj(lfull)),
+        right = abs2.(ψt * conj(rfull)))
+end
+
+"""
+    temporal_trace(chain, ψ, freqs, t; window=:none)
+
+Time-domain observables as a named tuple of vectors over `t`:
+
+* `population` — `Σ|ψ_i(t)|²`, the excitation left in the chain;
+* `initial` — `|⟨ψ₀|ψ(t)⟩|²`, the overlap with the initial state;
+* `inplace` — `Σ_{excited ∈ segment}|ψ(t)|²`, the population left in the segment
+  that was excited (1 at `t = 0`), i.e. the paper's "central segment"
+  probability;
+* `left`, `right` — `|⟨L|ψ(t)⟩|²` for the normalised counter-propagating states
+  `L = exp(-ikz)/√n`, `R = exp(ikz)/√n`.
+"""
+function temporal_trace(ch::Chain, ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractVector;
+    window::Symbol = :none, backend::AbstractBackend = CPUBackend())
+    merge(observables(ch, inverse_fourier(ψ, freqs, t; window = window, backend = backend)),
+        (t = collect(t),))
+end
+
+"""
+    propagator_trace(p, mode, chain, t; basis=:elastic)
+
+The exact time domain with no frequency grid:
+
+    ψ(t) = i e^{-iHt} ψ₀ Θ(t),        H = (-i γ_wg/2) I + V(0)
+
+This is the Markovian regime — the coupling is taken at resonance rather than
+swept over `ω`, which is what the paper assumes when the retardation across the array
+is negligible compared with the mirror response time. It costs one
+eigendecomposition instead of one solve per frequency, and it has neither of the
+two artefacts of the grid transform: `P(0) = 1` exactly (the excitation is
+there at `t = 0`), and nothing rings.
+
+Where the frequency dependence of `V` matters (long arrays, the non-Markovian
+regime), use [`spectrum`](@ref) + [`temporal_trace`](@ref) instead.
+"""
+function propagator_trace(p::GreenParams, m::Mode, ch::Chain, t::AbstractVector;
+    basis::Union{Symbol, AbstractBasis} = :elastic)
+    b = resolve_basis(basis)
+    dim = basisdim(ch, b)
+    γ = gamma_wg(m, p.R; γ = p.γ, λ = p.λ, full_mode = p.full_mode)
+    H = Matrix{ComplexF64}(supermatrix(p, m, ch, 0.0; basis = b))
+    for i in 1:dim
+        H[i, i] -= im * γ / 2
+    end
+    F = eigen(H)
+    coeff = F.vectors \ initial_state(ch, dim)
+    ψt = zeros(ComplexF64, length(t), dim)
+    for (k, tk) in enumerate(t)
+        tk < 0 && continue
+        ψt[k, :] = im .* (F.vectors * (exp.(-im .* F.values .* tk) .* coeff))
+    end
+    merge(observables(ch, ψt; basis = b), (t = collect(t),))
+end
