@@ -145,7 +145,9 @@ onto the elastic subspace).
 
 On an NVIDIA GPU machine with `CUDA.jl` installed, pass `backend = GPUBackend()`
 to offload frequency-sweep matrix assembly, batched LU inversion, and Fourier
-transforms to CUDA:
+transforms to CUDA. The original `.cu` matrix-inversion kernels have been
+rewritten in pure Julia (`ext/NovelNanofiberCUDAExt.jl`, compiled via `CUDA.jl`
+with no `.c`/`.cu` files or `nvcc` build step):
 
 ```julia
 using CUDA, NovelNanofiber
@@ -279,6 +281,11 @@ equations had drifted apart.
   Dicke limit `d₀² Im → -(γ/3)/2` per tripod channel), with `ddi` gating only
   the near-field `1/r³` term. `EPS_RATIO = 6.065 / 384e6` drops the stray `2π`
   from the 2020 `γ/ω₀` expression.
+* **CUDA `.cu` kernels rewritten in pure Julia.** The original `.cu`
+  matrix-inversion kernels are replaced by pure-Julia `@cuda` kernels and
+  batched cuBLAS / cuSOLVER calls inside the optional package extension
+  `ext/NovelNanofiberCUDAExt.jl` — no `.c`/`.cu` files or `nvcc` build step,
+  and zero GPU dependency on CPU installs or CI.
 * **Dead code removed**: the unused `Fourier`/`efficiency`/`gmode`/`wrap_bypass`
   paths, the `solver='1'/'2'` branches that fell through to `NameError`, and the
   `zpos[0] - zpos[-1] > 1e4` branch that could never be true.
