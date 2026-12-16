@@ -54,17 +54,14 @@ function _fourier_phase_kernel!(phase, t, freqs)
 end
 
 function _solve_batch_gpu!(R_batch::CuArray{ComplexF64, 3}, B_batch::CuArray{ComplexF64, 3})
-    nb = size(R_batch, 3)
-    R_views = [view(R_batch, :, :, b) for b in 1:nb]
-    B_views = [view(B_batch, :, :, b) for b in 1:nb]
-    if isdefined(CUDA.CUBLAS, :getrf_batched!) && isdefined(CUDA.CUBLAS, :getrs_batched!)
-        pivots, info_rf = CUDA.CUBLAS.getrf_batched!(R_views, true)
+    if isdefined(CUDA.CUBLAS, :getrf_strided_batched!) && isdefined(CUDA.CUBLAS, :getrs_strided_batched!)
+        pivots, info_rf, _ = CUDA.CUBLAS.getrf_strided_batched!(R_batch, true)
         any(!iszero, Array(info_rf)) && error("batched GPU LU factorization failed (singular resolvent)")
-        _, info_rs = CUDA.CUBLAS.getrs_batched!('N', R_views, pivots, B_views)
-        any(!iszero, Array(info_rs)) && error("batched GPU triangular solve failed")
+        info_rs, _ = CUDA.CUBLAS.getrs_strided_batched!('N', R_batch, B_batch, pivots)
+        info_rs[] == 0 || error("batched GPU triangular solve failed (info = $(info_rs[]))")
     else
-        for b in 1:nb
-            ldiv!(lu!(R_views[b]), view(B_batch, :, 1, b))
+        for b in 1:size(R_batch, 3)
+            ldiv!(lu!(view(R_batch, :, :, b)), view(B_batch, :, 1, b))
         end
     end
     B_batch
