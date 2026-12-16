@@ -29,6 +29,7 @@ using SparseArrays
 using SpecialFunctions: besselj, besselk
 
 include("chains.jl")
+include("bases.jl")
 include("mode.jl")
 include("green.jl")
 include("solvers.jl")
@@ -42,6 +43,9 @@ export Chain,
     ground_chain,
     join_chains,
     excited_atoms,
+    AbstractBasis,
+    ElasticBasis,
+    RamanBasis,
     Mode,
     guided_mode,
     gamma_wg,

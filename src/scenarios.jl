@@ -55,7 +55,8 @@ see [`inverse_fourier`](@ref).
 """
 function run_scenario(p::GreenParams, m::Mode, sc::Scenario;
     t::AbstractVector, nof::Integer, f_max::Real,
-    basis::Symbol = :elastic, progress::Bool = true, window::Symbol = :none)
+    basis::Union{Symbol, AbstractBasis} = :elastic, progress::Bool = true,
+    window::Symbol = :none)
     freqs = range(-f_max, f_max; length = nof)
     ψ = spectrum(p, m, sc.chain, freqs; basis = basis, progress = progress)
     temporal_trace(sc.chain, ψ, freqs, t; window = window)

@@ -54,6 +54,20 @@
     @test imag(k_close.D1[1, 2] + k_close.D2[1, 2]) ≈ -2 / 3 rtol = 1e-4
     @test iszero(k_close.D2[1, 1])
 
+    # default_params(mode) inherits fiber geometry; invalid params are rejected
+    thin_m = guided_mode(1.0, 1.5, 1.0)
+    thin_p = default_params(thin_m)
+    @test thin_p.n0 == thin_m.n
+    @test thin_p.ar == thin_m.ar
+    @test thin_p.R ≈ 1.5 * thin_m.ar
+    @test_throws ArgumentError default_params(γ = 0.0)
+    @test_throws ArgumentError default_params(n0 = 1.0)
+    @test_throws ArgumentError default_params(ddi = -1.0)
+
+    # AbstractBasis instances match their symbolic aliases
+    @test supermatrix(p, m, ch, 0.0; basis = ElasticBasis()) == V
+    @test supermatrix(p, m, ch, 0.0; basis = RamanBasis()) == Vr
+
     # a chain or params built for another mode is refused, not silently mixed
     @test_throws ArgumentError sigma_blocks(p, m, excited_chain(3, 0.5), 0.0)
     @test_throws ArgumentError sigma_blocks(default_params(n0 = 1.5), m, ch, 0.0)

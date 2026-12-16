@@ -48,6 +48,9 @@
         @test size(supermatrix(p, m, chn, 0.0; basis = :raman), 1) == n + 2n * (n - 1)
     end
     @test basisdim(excited_chain(2, d; k = m.k), :raman) == 6
+    @test basisdim(excited_chain(2, d; k = m.k), ElasticBasis()) == 2
+    @test basisdim(excited_chain(2, d; k = m.k), RamanBasis()) == 6
+    @test resolvent(p, m, ch, ω; basis = ElasticBasis()) == R
     @test_throws ArgumentError basisdim(excited_chain(1, d; k = m.k), :raman)
     @test_throws ArgumentError basisdim(excited_chain(3, d; k = m.k), :tripod)
 

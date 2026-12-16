@@ -8,8 +8,11 @@
     @test m.n == 1.45
     @test m.ar ≈ 2π * 200 / 780
 
-    # above the single-mode cutoff the fiber carries more than one mode
+    # above the single-mode cutoff or invalid geometry
     @test_throws ArgumentError guided_mode(1.0, 1.45, 10.0)
+    @test_throws ArgumentError guided_mode(0.0, 1.45, 1.0)
+    @test_throws ArgumentError guided_mode(1.0, 1.0, 1.0)
+    @test_throws ArgumentError guided_mode(1.0, 1.45, -1.0)
 
     p = default_params()
     @test real(field(m, :E, p.R)) ≈ 0 atol = 1e-15
@@ -32,8 +35,12 @@
     @test gamma_wg(m, p.R; γ = 2.0) ≈ 2 * gamma_wg(m, p.R) rtol = 1e-12
     @test gamma_wg(m, p.R; λ = 2.0) > gamma_wg(m, p.R)      # d₀₀² ∝ λ³
     @test gamma_wg(m, p.R; full_mode = false) < gamma_wg(m, p.R)
+    @test guided_wavelength(m) ≈ 2π / m.k
     @test guided_half_wavelength(m) ≈ π / m.k
     @test m.k * guided_half_wavelength(m) ≈ π               # one π of phase per atom
+    @test_throws ArgumentError gamma_wg(m, 0.0)
+    @test_throws ArgumentError gamma_wg(m, p.R; γ = 0.0)
+    @test_throws ArgumentError gamma_wg(m, p.R; λ = -1.0)
 
     thinner = guided_mode(1.0, 1.45, 1.0)
     @test gamma_wg(thinner, 1.5) != gamma_wg(m, p.R)

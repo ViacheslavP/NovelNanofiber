@@ -19,10 +19,12 @@ struct Chain
         any(!isfinite, z) && throw(ArgumentError("positions must be finite"))
         zf = Float64.(z)
         issorted(zf) || throw(ArgumentError("positions must be sorted"))
+        kf = Float64(k)
+        (isfinite(kf) && kf > 0) || throw(ArgumentError("wave number k must be finite and positive"))
         cf = ComplexF64.(c)
         n = norm(cf)
         cf = n > 0 ? cf ./ n : cf
-        new(zf, cf, Float64(k))
+        new(zf, cf, kf)
     end
 end
 

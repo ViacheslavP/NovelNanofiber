@@ -71,6 +71,9 @@ mode in a fiber of radius `a` (λ̄) and index `n`. Throws when the fiber is abo
 the single-mode cutoff `V = 2.405`.
 """
 function guided_mode(ω::Real, n::Real, a::Real)
+    (isfinite(ω) && ω > 0) || throw(ArgumentError("frequency ω must be finite and positive"))
+    (isfinite(n) && n > 1) || throw(ArgumentError("refractive index n must be finite and > 1"))
+    (isfinite(a) && a > 0) || throw(ArgumentError("fiber radius a must be finite and positive"))
     V = ω * a * sqrt(n^2 - 1)
     V > 2.405 && throw(ArgumentError("multi-mode regime: V = $V > 2.405"))
     k = _find_k(Float64(ω), Float64(n), Float64(a))
@@ -90,6 +93,22 @@ end
 
 guided_mode(; ω::Real = 1.0, n::Real = 1.45, a::Real = 2π * 200 / 780) =
     guided_mode(ω, n, a)
+
+"""
+    guided_wavelength(mode)
+
+The wavelength of the guided mode, `2π / mode.k`, in `λ̄` — the period of the
+phase the atoms see, not the free-space one.
+"""
+guided_wavelength(m::Mode) = 2π / m.k
+
+"""
+    guided_half_wavelength(mode)
+
+Half the guided wavelength (`π / mode.k`, in `λ̄`): the Bragg spacing that puts
+neighbouring atoms one `π` of guided phase apart.
+"""
+guided_half_wavelength(m::Mode) = guided_wavelength(m) / 2
 
 function _polar_mode_ratio(ha, qa)
     (1 / qa^2 + 1 / ha^2) / (
@@ -151,6 +170,9 @@ is set, and it scales with `γ` and `λ` the same way `dipole` does.
 is the paraxial approximation.
 """
 function gamma_wg(m::Mode, R::Real; γ::Real = 1.0, λ::Real = 1.0, full_mode::Bool = true)
+    (isfinite(R) && R > 0) || throw(ArgumentError("chain radius R must be finite and positive"))
+    (isfinite(γ) && γ > 0) || throw(ArgumentError("decay rate γ must be finite and positive"))
+    (isfinite(λ) && λ > 0) || throw(ArgumentError("wavelength λ must be finite and positive"))
     d00sq = γ * λ^3 / 4
     em = -field(m, Val(:E), R)
     ep = full_mode ? -field(m, Val(:dE), R) : zero(em)

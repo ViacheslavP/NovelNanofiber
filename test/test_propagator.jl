@@ -27,11 +27,14 @@
     @test maximum(pr3.population) ≈ 1.0 rtol = 1e-10
     @test g3.population[i0] ≈ 0.25 rtol = 5e-2      # the grid transform halves the jump
 
-    # the Raman basis works through the same path
+    # the Raman basis works through the same path (both Symbol and AbstractBasis)
     prr = propagator_trace(p, m, chain3, t; basis = :raman)
+    prr_t = propagator_trace(p, m, chain3, t; basis = RamanBasis())
+    @test prr_t.population ≈ prr.population rtol = 1e-12
     @test length(prr.population) == length(t)
     @test maximum(prr.population) ≈ 1.0 rtol = 1e-10
     @test maximum(abs.(prr.population[win] .- pr3.population[win])) < 1e-3
+    @test_throws DimensionMismatch observables(chain3, zeros(ComplexF64, 2, 7))
 
     # `inplace` is the population of the initially excited segment: 1 at t = 0,
     # and equals total population on a bare Dicke chain even in `:raman`

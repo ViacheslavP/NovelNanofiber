@@ -1,5 +1,7 @@
 # NovelNanofiber
 
+[![CI](https://github.com/ViacheslavP/NovelNanofiber/actions/workflows/ci.yml/badge.svg?branch=julia-rewrite)](https://github.com/ViacheslavP/NovelNanofiber/actions/workflows/ci.yml)
+
 **Partially restored code for** [*Single collective excitation of an atomic array
 trapped along a waveguide: a study of cooperative emission for different atomic
 chain configurations*](https://arxiv.org/abs/2101.05398) — V. A. Pivovarov,
@@ -117,7 +119,7 @@ transform carries `dω/2π` explicitly.
 using NovelNanofiber
 
 mode = guided_mode()                  # k, vg, field profile at ω = 1, n = 1.45, a = 2π·200/780
-params = default_params()             # γ = 1, atoms at 1.5a, radiation modes off
+params = default_params(mode)         # γ = 1, atoms at 1.5a, radiation modes off, inherits mode geometry
 γ_wg = gamma_wg(mode, params.R)       # 1.0449775…
 d = guided_half_wavelength(mode)      # π/k: the Bragg spacing
 
@@ -140,6 +142,28 @@ population left in the segment that was excited, `1` at `t = 0`, including
 Raman states whose excited atom sits in that segment), and `left` /
 `right` (overlaps with the normalised counter-propagating plane waves, projected
 onto the elastic subspace).
+
+## Architecture
+
+The package is split by single responsibility, with open/closed dispatch seams
+rather than runtime flag chains:
+
+* `src/chains.jl` — [`Chain`](@ref) geometry and normalised initial amplitudes
+  (carrying the wave number `k` they were built for).
+* `src/bases.jl` — [`AbstractBasis`](@ref) hierarchy (`ElasticBasis`,
+  `RamanBasis`) centralising `basisdim`, supermatrix assembly, and
+  excited-segment projection; new bases plug in by subtyping `AbstractBasis`.
+* `src/mode.jl` — HE₁₁ waveguide solver (`guided_mode`, `field`, `gamma_wg`,
+  `guided_wavelength`, `guided_half_wavelength`).
+* `src/green.jl` — `GreenParams` (validated and constructible from a `Mode` via
+  `default_params(mode)`), cached frequency-independent `Kernel`, dyadic blocks
+  `sigma_blocks`, and `supermatrix`.
+* `src/solvers.jl` — Dyson `resolvent` and frequency-grid `spectrum` sweep
+  reusing a single `Kernel`.
+* `src/temporal.jl` — `Val`-dispatched spectral windows, `inverse_fourier`,
+  `observables`, `temporal_trace`, and residue `propagator_trace`.
+* `src/scenarios.jl` & `src/journal.jl` — the six paper configurations and
+  reproducible `meta.toml` + CSV journal writer.
 
 ## Journal
 

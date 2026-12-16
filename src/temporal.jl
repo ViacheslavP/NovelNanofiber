@@ -26,12 +26,15 @@ const WINDOWS = (:none, :tukey, :hann, :gauss)
 
 # spectral window over [-F, F]; smoothing the spectrum is what removes the
 # Gibbs overshoot of the step at t = 0
-function _window(name::Symbol, ω::Float64, F::Float64)
-    name === :none && return 1.0
-    name === :tukey && return abs(ω) <= F / 2 ? 1.0 : 0.5 * (1 + cospi((abs(ω) - F / 2) / (F / 2)))
-    name === :hann && return 0.5 * (1 + cospi(ω / F))
-    name === :gauss && return exp(-2 * (ω / F)^2)
-    throw(ArgumentError("unknown window $name, expected one of $WINDOWS"))
+_window(::Val{:none}, ω::Float64, F::Float64) = 1.0
+_window(::Val{:tukey}, ω::Float64, F::Float64) =
+    abs(ω) <= F / 2 ? 1.0 : 0.5 * (1 + cospi((abs(ω) - F / 2) / (F / 2)))
+_window(::Val{:hann}, ω::Float64, F::Float64) = 0.5 * (1 + cospi(ω / F))
+_window(::Val{:gauss}, ω::Float64, F::Float64) = exp(-2 * (ω / F)^2)
+
+function _window_val(name::Symbol)
+    name in WINDOWS || throw(ArgumentError("unknown window $name, expected one of $WINDOWS"))
+    Val(name)
 end
 
 """
@@ -56,32 +59,11 @@ function inverse_fourier(ψ::AbstractMatrix, freqs::AbstractVector, t::AbstractV
     dω = (freqs[end] - freqs[1]) / (length(freqs) - 1)
     all(isapprox.(steps, dω; rtol = 1e-8, atol = 1e-12)) ||
         throw(ArgumentError("frequency grid must be uniform"))
+    wval = _window_val(window)
     F = max(abs(freqs[1]), abs(freqs[end]))
-    ψw = window === :none ? ψ : ψ .* transpose([_window(window, Float64(ω), F) for ω in freqs])
+    ψw = window === :none ? ψ : ψ .* transpose([_window(wval, Float64(ω), F) for ω in freqs])
     phase = exp.(-im .* vec(t) .* transpose(vec(freqs)))
     (dω / (2π)) .* (phase * transpose(ψw))
-end
-
-# basis indices whose excited atom sits inside the initially excited segment:
-# for `:elastic` (`dim == na`) these are `excited_atoms(ch)`; for `:raman`
-# (`dim == na + 2na(na-1)`), Raman states whose excited atom `ni + 1` belongs
-# to that segment are included as well.
-function _excited_segment_states(ch::Chain, dim::Int)
-    na = length(ch)
-    seg = excited_atoms(ch)
-    dim == na && return seg
-    inseg = falses(na)
-    inseg[seg] .= true
-    idx = copy(seg)
-    stride = 2 * (na - 1)
-    for state in (na + 1):dim
-        rel = state - na - 1
-        kk = rel ÷ stride
-        ni = (rel % stride) ÷ 2
-        ni += (ni >= kk ? 1 : 0)
-        inseg[ni + 1] && push!(idx, state)
-    end
-    idx
 end
 
 """
@@ -99,14 +81,18 @@ The observables of a time-domain state `ψ(t)`, `(length(t), dim)`:
   are not orthogonal at half a guided wavelength (`L = ±R` there), so
   `left + right` is not a probability.
 """
-function observables(ch::Chain, ψt::AbstractMatrix)
+function observables(ch::Chain, ψt::AbstractMatrix;
+    basis::Union{Nothing, Symbol, AbstractBasis} = nothing)
     dim = size(ψt, 2)
+    b = basis === nothing ? _infer_basis(ch, dim) : resolve_basis(basis)
+    dim == basisdim(ch, b) ||
+        throw(DimensionMismatch("state dimension $dim does not match basis $(typeof(b)) ($(basisdim(ch, b)))"))
     ψ0 = initial_state(ch, dim)
     left = exp.(-im .* ch.k .* ch.z) ./ sqrt(length(ch))
     right = exp.(im .* ch.k .* ch.z) ./ sqrt(length(ch))
     lfull = vcat(left, zeros(ComplexF64, dim - length(left)))
     rfull = vcat(right, zeros(ComplexF64, dim - length(right)))
-    seg_states = _excited_segment_states(ch, dim)
+    seg_states = excited_segment_states(ch, b)
     (t = nothing,
         population = vec(sum(abs2, ψt; dims = 2)),
         initial = abs2.(ψt * conj(ψ0)),
@@ -151,10 +137,11 @@ Where the frequency dependence of `V` matters (long arrays, the non-Markovian
 regime), use [`spectrum`](@ref) + [`temporal_trace`](@ref) instead.
 """
 function propagator_trace(p::GreenParams, m::Mode, ch::Chain, t::AbstractVector;
-    basis::Symbol = :elastic)
-    dim = basisdim(ch, basis)
+    basis::Union{Symbol, AbstractBasis} = :elastic)
+    b = resolve_basis(basis)
+    dim = basisdim(ch, b)
     γ = gamma_wg(m, p.R; γ = p.γ, λ = p.λ, full_mode = p.full_mode)
-    H = Matrix{ComplexF64}(supermatrix(p, m, ch, 0.0; basis = basis))
+    H = Matrix{ComplexF64}(supermatrix(p, m, ch, 0.0; basis = b))
     for i in 1:dim
         H[i, i] -= im * γ / 2
     end
@@ -165,5 +152,5 @@ function propagator_trace(p::GreenParams, m::Mode, ch::Chain, t::AbstractVector;
         tk < 0 && continue
         ψt[k, :] = im .* (F.vectors * (exp.(-im .* F.values .* tk) .* coeff))
     end
-    merge(observables(ch, ψt), (t = collect(t),))
+    merge(observables(ch, ψt; basis = b), (t = collect(t),))
 end

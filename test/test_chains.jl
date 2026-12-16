@@ -19,6 +19,9 @@
     @test_throws DimensionMismatch Chain([0.0, 1.0], [1.0 + 0im])
     @test_throws ArgumentError Chain([1.0, 0.0], [1.0 + 0im, 1.0 + 0im])
     @test_throws ArgumentError Chain([0.0, Inf], [1.0 + 0im, 1.0 + 0im])
+    @test_throws ArgumentError Chain([0.0, 1.0], [1.0 + 0im, 1.0 + 0im]; k = 0.0)
+    @test_throws ArgumentError Chain([0.0, 1.0], [1.0 + 0im, 1.0 + 0im]; k = -1.0)
+    @test_throws ArgumentError Chain([0.0, 1.0], [1.0 + 0im, 1.0 + 0im]; k = Inf)
 
     a = ground_chain(3, 0.5)
     b = ground_chain(2, 0.5)
